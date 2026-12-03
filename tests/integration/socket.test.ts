@@ -146,9 +146,9 @@ describe('two-player match over Socket.IO', () => {
 
 describe('HTTP API', () => {
   it('serves health and metadata', async () => {
-    const health = await fetch(`${url}/api/health`).then((r) => r.json());
+    const health = (await fetch(`${url}/api/health`).then((r) => r.json())) as { status: string };
     expect(health.status).toBe('ok');
-    const meta = await fetch(`${url}/api/meta`).then((r) => r.json());
+    const meta = (await fetch(`${url}/api/meta`).then((r) => r.json())) as { totalQuestions: number };
     expect(meta.totalQuestions).toBeGreaterThanOrEqual(500);
     expect(JSON.stringify(meta)).not.toContain('answerIndex');
   });

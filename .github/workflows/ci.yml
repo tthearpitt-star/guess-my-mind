@@ -10,8 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - name: Install
@@ -24,16 +24,19 @@ jobs:
         run: npm test
       - name: Production build
         run: npm run build
-      - name: Type check
-        run: npm run typecheck
+      - name: Type check (server)
+        run: npx tsc -p server/tsconfig.json --noEmit
+      - name: Type check (client)
+        if: always()
+        run: npx tsc -p client/tsconfig.json --noEmit
 
   e2e:
     runs-on: ubuntu-latest
     needs: test-and-build
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - run: npm install
