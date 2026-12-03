@@ -24,7 +24,7 @@ test('two players complete a round with a simultaneous reveal', async ({ browser
   await setupProfile(alice, 'Alice');
   await alice.getByRole('button', { name: /play now/i }).click();
 
-  const codeButton = alice.getByRole('button', { name: /room code/i }).first();
+  const codeButton = alice.getByTestId('room-code');
   await expect(codeButton).toBeVisible({ timeout: 10_000 });
   const code = ((await codeButton.textContent()) ?? '').trim();
   expect(code).toMatch(/^[A-Z0-9]{6}$/);

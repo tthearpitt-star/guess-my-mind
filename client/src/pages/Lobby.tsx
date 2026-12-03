@@ -67,7 +67,7 @@ export default function Lobby({ room }: { room: RoomSnapshot }) {
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="text-xs font-bold uppercase tracking-[0.16em] text-muted">{t('lobby.code')}</div>
-              <button type="button" onClick={copy} className="font-mono text-4xl font-black tracking-[0.25em] text-fg" aria-label={`${t('lobby.code')} ${room.code.split('').join(' ')}`}>
+              <button type="button" data-testid="room-code" onClick={copy} className="font-mono text-4xl font-black tracking-[0.25em] text-fg" aria-label={`${t('lobby.code')} ${room.code.split('').join(' ')}`}>
                 {room.code}
               </button>
             </div>
