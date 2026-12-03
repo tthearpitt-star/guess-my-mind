@@ -42,18 +42,10 @@ export interface Persistence {
   roomStatus(roomId: string, status: 'LOBBY' | 'PLAYING' | 'FINISHED' | 'ABANDONED'): void;
   roomPlayer(roomId: string, playerId: string, ready: boolean, connected: boolean): void;
   roundStarted(r: { id: string; roomId: string; matchId: string; roundNumber: number; questionId: string; special: string | null }): void;
-  answerLocked(a: {
-    roundId: string;
-    playerId: string;
-    personalChoice: ChoiceIndex | null;
-    predictedChoice: ChoiceIndex | null;
-    explanation: string;
-    doubleDown: boolean;
-    submittedAt: number;
-  }): void;
+  answerLocked(a: { roundId: string; playerId: string; choice: ChoiceIndex | null; explanation: string; submittedAt: number }): void;
   roundRevealed(roundId: string, syncCode: string): void;
   scoreEvents(roundId: string, events: ScoreEventPublic[]): void;
-  matchCompleted(m: { roomId: string; summary: FinalSummary; finalScores: Record<string, number> }): void;
+  matchCompleted(m: { roomId: string; summary: FinalSummary; playerIds: string[] }): void;
 }
 
 export const noopPersistence: Persistence = {

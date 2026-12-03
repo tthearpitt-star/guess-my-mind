@@ -1,4 +1,4 @@
-// Guess My Mind — PostgreSQL schema.
+// Soul Sync — PostgreSQL schema.
 // The live game runs in server memory (server-authoritative); these tables are the durable record.
 
 generator client {
@@ -36,8 +36,7 @@ model User {
   hostedRooms GameRoom[]     @relation("RoomHost")
   roomPlayers RoomPlayer[]
   answers     PlayerAnswer[]
-  scoreEvents ScoreEvent[]
-  wins        MatchHistory[] @relation("MatchWinner")
+  heartsGot   ScoreEvent[]
 }
 
 model GameRoom {
@@ -100,10 +99,8 @@ model PlayerAnswer {
   roundId         String
   playerId        String
   /// 0-3, or null when the timer ran out.
-  personalChoice  Int?
-  predictedChoice Int?
+  choice          Int?
   explanation     String   @db.VarChar(160)
-  doubleDown      Boolean  @default(false)
   submittedAt     DateTime
 
   round  GameRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
@@ -113,33 +110,33 @@ model PlayerAnswer {
   @@unique([roundId, playerId])
 }
 
+/// Changes to the pair's shared Sync Score. `playerId` is only set for hearts (the receiver).
 model ScoreEvent {
   id        String   @id @default(cuid())
   roundId   String
-  playerId  String
+  playerId  String?
   points    Int
   reason    String   @db.VarChar(32)
   createdAt DateTime @default(now())
 
   round  GameRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
-  player User      @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  player User?     @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
-  /// A reason can only ever be awarded once per player per round.
   @@unique([roundId, playerId, reason])
 }
 
 model MatchHistory {
-  id          String   @id
-  roomId      String
-  winnerId    String?
-  playerIds   String[]
-  finalScores Json
-  summary     Json
-  mode        String   @db.VarChar(32)
-  completedAt DateTime @default(now())
+  id            String   @id
+  roomId        String
+  playerIds     String[]
+  syncScore     Int      @default(0)
+  /// matches / answered rounds, 0-100
+  compatibility Int      @default(0)
+  summary       Json
+  mode          String   @db.VarChar(32)
+  completedAt   DateTime @default(now())
 
-  room   GameRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  winner User?    @relation("MatchWinner", fields: [winnerId], references: [id], onDelete: SetNull)
+  room GameRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
 
   @@index([completedAt])
 }

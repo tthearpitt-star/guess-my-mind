@@ -34,8 +34,8 @@ export default function Lobby({ room }: { room: RoomSnapshot }) {
   };
   const invite = async () => {
     const res = await shareOrCopy({
-      title: 'Guess My Mind',
-      text: `${you.name} challenged you to GUESS MY MIND 🧠 Room code: ${room.code}`,
+      title: 'Soul Sync',
+      text: `${you.name} wants to see how in sync you are 💞 Play SOUL SYNC — room code: ${room.code}`,
       url: inviteLink(room.code),
     });
     if (res === 'copied') toast('Invite link copied', 'success');
@@ -130,7 +130,8 @@ export default function Lobby({ room }: { room: RoomSnapshot }) {
             )}
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {room.settings.categories.slice(0, 8).map((c) => {
+            {room.settings.spicy && <Chip color="#ef4444">{t('adult.badge')}</Chip>}
+            {room.settings.categories.filter((c) => room.settings.spicy || !categoryById(c).adult).slice(0, 8).map((c) => {
               const meta = categoryById(c);
               return (
                 <Chip key={c} color={meta.color}>

@@ -19,7 +19,7 @@ async function setupProfile(page: Page, name: string) {
   await page.getByRole('button', { name: /save & continue/i }).click();
 }
 
-test('two players complete a round with a simultaneous reveal', async ({ browser }) => {
+test('two players pick one answer each and see a simultaneous reveal', async ({ browser }) => {
   const alice = await newPlayer(browser);
   await setupProfile(alice, 'Alice');
   await alice.getByRole('button', { name: /play now/i }).click();
@@ -42,22 +42,18 @@ test('two players complete a round with a simultaneous reveal', async ({ browser
   await expect(qa).toBeVisible();
   await expect(qa).toHaveText((await qb.textContent()) ?? '');
 
-  // Alice: own answer A, prediction B.
+  // Each player picks ONE answer.
   await alice.getByRole('radio').nth(0).click();
-  await alice.getByRole('tab').nth(1).click();
-  await alice.getByRole('radio').nth(1).click();
-  await alice.getByRole('button', { name: /lock in answers/i }).click();
+  await alice.getByRole('button', { name: /lock in my answer/i }).click();
   await expect(bob.getByText(/has locked in|locked in/i).first()).toBeVisible();
 
-  // Bob: own answer B, prediction A.
-  await bob.getByRole('radio').nth(1).click();
-  await bob.getByRole('tab').nth(1).click();
   await bob.getByRole('radio').nth(0).click();
-  await bob.getByRole('button', { name: /lock in answers/i }).click();
+  await bob.getByRole('button', { name: /lock in my answer/i }).click();
 
   await expect(alice.getByText(/round sync code/i)).toBeVisible();
   await expect(alice.getByRole('button', { name: /see round results/i })).toBeEnabled({ timeout: 10_000 });
   await expect(bob.getByRole('button', { name: /see round results/i })).toBeEnabled({ timeout: 10_000 });
+  await expect(alice.getByText(/synced!|out of sync/i).first()).toBeVisible();
   await alice.getByRole('button', { name: /see round results/i }).click();
   await expect(alice.getByText(/round results/i)).toBeVisible();
 });

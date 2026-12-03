@@ -32,6 +32,7 @@ export interface RoomPreview {
   joinable?: boolean;
   hostName?: string;
   mode?: GameModeId;
+  spicy?: boolean;
   players?: number;
 }
 
@@ -49,8 +50,9 @@ export interface ServerMatch {
   id: string;
   mode: string;
   completedAt: string;
-  winnerId: string | null;
-  finalScores: Record<string, number>;
+  syncScore: number;
+  compatibility: number;
+  verdict: string;
   names: Record<string, string>;
 }
 

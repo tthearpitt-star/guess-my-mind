@@ -57,7 +57,7 @@ export function createApp(config: AppConfig, deps: ApiDeps, logger: Logger, clie
   } else {
     logger.warn(`Client build not found at ${clientDir} — run "npm run build" (API and sockets still work).`);
     app.get('/', (_req, res) => {
-      res.type('text/plain').send('Guess My Mind server is running. Build the client with "npm run build".');
+      res.type('text/plain').send('Soul Sync server is running. Build the client with "npm run build".');
     });
   }
 

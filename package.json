@@ -1,8 +1,8 @@
 {
-  "name": "guess-my-mind",
+  "name": "soul-sync",
   "version": "1.0.0",
   "private": true,
-  "description": "GUESS MY MIND — a real-time, two-player 3D mind-reading party game.",
+  "description": "SOUL SYNC \u2014 a real-time two-player 3D party game: answer apart, match together.",
   "type": "module",
   "license": "MIT",
   "engines": {

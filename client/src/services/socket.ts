@@ -8,16 +8,16 @@ import { storage, type StoredProfile } from './storage';
 let socket: Socket | null = null;
 
 const EMOJI_REACTION: Record<string, AvatarReaction> = {
+  '😍': 'celebrating',
+  '💞': 'celebrating',
   '😂': 'laughing',
-  '😅': 'laughing',
-  '😮': 'surprised',
-  '🤯': 'surprised',
-  '🤔': 'thinking',
+  '🔥': 'victory',
+  '😏': 'victory',
   '🙈': 'facepalm',
-  '🔥': 'celebrating',
+  '😮': 'surprised',
+  '🥺': 'surprised',
+  '🤔': 'thinking',
   '👏': 'celebrating',
-  '😎': 'victory',
-  '💜': 'celebrating',
 };
 
 /** Connect once; Socket.IO handles reconnection with backoff automatically. */

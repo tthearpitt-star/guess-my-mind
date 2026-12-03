@@ -4,7 +4,7 @@ import type { z } from 'zod';
 import {
   createRoomSchema,
   firstIssue,
-  grantReasoningSchema,
+  heartSchema,
   handshakeSchema,
   joinRoomSchema,
   nextRoundSchema,
@@ -188,7 +188,7 @@ export class SocketHub {
     on('room:settings', updateSettingsSchema, (d) => inRoom((r) => r.updateSettings(playerId, d.settings)));
     on('game:start', null, () => inRoom((r) => r.start(playerId)));
     on('round:submit', submitAnswerSchema, (d) => inRoom((r) => r.submit(playerId, d)));
-    on('round:grant', grantReasoningSchema, (d) => inRoom((r) => r.grantReasoning(playerId, d.roundId, d.predictorId)));
+    on('round:heart', heartSchema, (d) => inRoom((r) => r.heart(playerId, d.roundId)));
     on('round:next', nextRoundSchema, (d) => inRoom((r) => r.next(playerId, d.roundId)));
     on('match:rematch', null, () => inRoom((r) => r.requestRematch(playerId)));
 

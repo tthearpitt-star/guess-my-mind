@@ -25,7 +25,9 @@ export default function JoinRoom() {
   const [code, setCode] = useState(clean(pending ?? ''));
   const [preview, setPreview] = useState<RoomPreview | null>(null);
   const [busy, setBusy] = useState(false);
+  const [adultOk, setAdultOk] = useState(false);
   const autoTried = useRef(false);
+  const needsAdult = !!preview?.spicy && !adultOk;
 
   useEffect(() => {
     setPreview(null);
@@ -38,20 +40,20 @@ export default function JoinRoom() {
   }, [code]);
 
   const submit = async () => {
-    if (code.length !== ROOM_CODE_LENGTH) return;
+    if (code.length !== ROOM_CODE_LENGTH || needsAdult) return;
     setBusy(true);
     await joinRoom(code);
     setBusy(false);
   };
 
-  // Invite links: join automatically once connected.
+  // Invite links: join automatically once connected (18+ rooms wait for the age confirmation).
   useEffect(() => {
-    if (pending && connected && !autoTried.current && code.length === ROOM_CODE_LENGTH) {
+    if (pending && connected && preview?.exists && !preview.spicy && !autoTried.current && code.length === ROOM_CODE_LENGTH) {
       autoTried.current = true;
       void submit();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pending, connected]);
+  }, [pending, connected, preview]);
 
   return (
     <PageShell
@@ -61,7 +63,7 @@ export default function JoinRoom() {
         go('menu');
       }}
       footer={
-        <Button full size="lg" loading={busy} disabled={code.length !== ROOM_CODE_LENGTH} onClick={submit}>
+        <Button full size="lg" loading={busy} disabled={code.length !== ROOM_CODE_LENGTH || needsAdult} onClick={submit}>
           {t('join.submit')}
         </Button>
       }
@@ -107,6 +109,14 @@ export default function JoinRoom() {
           {preview?.exists && !preview.joinable && <span className="text-amber-300">{t('join.full')}</span>}
           {preview && !preview.exists && <span className="text-muted">{t('join.notFound')}</span>}
         </p>
+        {preview?.spicy && (
+          <label className="mt-2 flex items-center gap-3 rounded-2xl border border-red-500/40 bg-red-500/10 p-3 text-sm font-semibold">
+            <input type="checkbox" checked={adultOk} onChange={(e) => setAdultOk(e.target.checked)} className="h-5 w-5 accent-rose-500" />
+            <span>
+              {t('adult.badge')} — {t('adult.joinConfirm')}
+            </span>
+          </label>
+        )}
       </Panel>
     </PageShell>
   );

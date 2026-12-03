@@ -41,14 +41,16 @@ export async function shareOrCopy(data: { title: string; text: string; url?: str
 }
 
 export function resultSummaryText(summary: FinalSummary, meId: string, showNames: boolean): string {
-  const players = Object.values(summary.stats);
-  const label = (id: string, i: number) => (showNames ? summary.stats[id]?.name ?? `Player ${i + 1}` : id === meId ? 'Me' : 'My opponent');
+  const ids = Object.keys(summary.names);
+  const label = (id: string) => (showNames ? summary.names[id] ?? 'Player' : id === meId ? 'Me' : 'My partner');
+  const { sync, verdict } = summary;
   const lines = [
-    `🧠 GUESS MY MIND — ${modeById(summary.mode).name}`,
-    ...players.map((p, i) => `${label(p.playerId, i)}: ${p.score} pts · ${p.accuracy}% mind-reading accuracy`),
-    summary.isDraw ? '🤝 It was a draw!' : `🏆 Winner: ${label(summary.winnerId!, players.findIndex((p) => p.playerId === summary.winnerId))}`,
+    `💞 SOUL SYNC — ${modeById(summary.mode).name}`,
+    `${ids.map(label).join(' + ')}: ${sync.compatibility}% in sync`,
+    `${verdict.emoji} ${verdict.title} — ${verdict.line}`,
+    `Sync score ${sync.score} · ${sync.matches}/${sync.answered} matches · best streak 🔥${sync.bestStreak}`,
   ];
-  if (summary.unexpectedMatch) lines.push(`✨ Unexpected match: ${summary.unexpectedMatch.detail}`);
-  lines.push('You think you know them? Prove it.');
+  if (summary.sweetestMatch) lines.push(`✨ Sweetest match: ${summary.sweetestMatch.detail}`);
+  lines.push('Answer apart. Match together. Two hearts, one answer?');
   return lines.join('\n');
 }

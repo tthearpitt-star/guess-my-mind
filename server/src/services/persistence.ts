@@ -7,8 +7,9 @@ export interface MatchHistoryEntry {
   id: string;
   mode: string;
   completedAt: string;
-  winnerId: string | null;
-  finalScores: Record<string, number>;
+  syncScore: number;
+  compatibility: number;
+  verdict: string;
   names: Record<string, string>;
 }
 
@@ -122,10 +123,8 @@ export async function createPrismaPersistence(
           create: {
             roundId: a.roundId,
             playerId: a.playerId,
-            personalChoice: a.personalChoice,
-            predictedChoice: a.predictedChoice,
+            choice: a.choice,
             explanation: a.explanation,
-            doubleDown: a.doubleDown,
             submittedAt: new Date(a.submittedAt),
           },
           update: {},
@@ -152,9 +151,9 @@ export async function createPrismaPersistence(
           data: {
             id: m.summary.matchId,
             roomId: m.roomId,
-            winnerId: m.summary.winnerId,
-            playerIds: Object.keys(m.finalScores),
-            finalScores: m.finalScores,
+            playerIds: m.playerIds,
+            syncScore: m.summary.sync.score,
+            compatibility: m.summary.sync.compatibility,
             summary: m.summary,
             mode: m.summary.mode,
             completedAt: new Date(m.summary.completedAt),
@@ -174,14 +173,24 @@ export async function createPrismaPersistence(
         orderBy: { completedAt: 'desc' },
         take: Math.min(limit, 50),
       });
-      return rows.map((r: { id: string; mode: string; completedAt: Date; winnerId: string | null; finalScores: Record<string, number>; summary: { stats?: Record<string, { name: string }> } }) => ({
-        id: r.id,
-        mode: r.mode,
-        completedAt: r.completedAt.toISOString(),
-        winnerId: r.winnerId,
-        finalScores: r.finalScores,
-        names: Object.fromEntries(Object.entries(r.summary?.stats ?? {}).map(([id, s]) => [id, s.name])),
-      }));
+      return rows.map(
+        (r: {
+          id: string;
+          mode: string;
+          completedAt: Date;
+          syncScore: number;
+          compatibility: number;
+          summary: { names?: Record<string, string>; verdict?: { title: string; emoji: string } };
+        }) => ({
+          id: r.id,
+          mode: r.mode,
+          completedAt: r.completedAt.toISOString(),
+          syncScore: r.syncScore,
+          compatibility: r.compatibility,
+          verdict: r.summary?.verdict ? `${r.summary.verdict.emoji} ${r.summary.verdict.title}` : '',
+          names: r.summary?.names ?? {},
+        }),
+      );
     },
     async healthy() {
       try {

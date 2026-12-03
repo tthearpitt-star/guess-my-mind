@@ -5,20 +5,31 @@ import { future, personality, romance, school, travel } from './packs-b.ts';
 import { animals, darkfantasy, entertainment, money, survival } from './packs-c.ts';
 import { quiz, trivia } from './packs-d.ts';
 import { awkward, memories, random } from './packs-e.ts';
+import { adulting, deep, music, romanceExtra, spicy, whos } from './packs-f.ts';
 import type { CategoryPack } from './types.ts';
 
+// New romance questions are appended after the originals so existing IDs never shift.
+const romanceAll: CategoryPack = {
+  ...romance,
+  easy: [...romance.easy, ...romanceExtra.easy],
+  medium: [...romance.medium, ...romanceExtra.medium],
+  hard: [...romance.hard, ...romanceExtra.hard],
+};
+
 export const PACKS: CategoryPack[] = [
-  everyday, funny, food, family, friendship, romance, future, school, personality, travel,
-  entertainment, darkfantasy, survival, money, animals, quiz, random, awkward, memories,
+  romanceAll, spicy, whos, deep, adulting, everyday, funny, food, family, friendship, future, school, personality,
+  travel, entertainment, music, darkfantasy, survival, money, animals, quiz, random, awkward, memories,
 ];
 
 const CHAOS_CATEGORIES = new Set(['funny', 'random']);
+const HEART_CATEGORIES = new Set(['deep', 'romance']);
 
 function specialTags(pack: CategoryPack, difficulty: Difficulty): SpecialRoundId[] {
   const tags: SpecialRoundId[] = [];
   if (difficulty === 3) tags.push('impossible');
   if (pack.category === 'memories') tags.push('memory');
   if (CHAOS_CATEGORIES.has(pack.category)) tags.push('chaos');
+  if (HEART_CATEGORIES.has(pack.category)) tags.push('heart_to_heart');
   if (difficulty >= 2) tags.push('final_battle');
   return tags;
 }
@@ -50,7 +61,8 @@ function buildPack(pack: CategoryPack): QuestionRecord[] {
         difficulty,
         text: parsed.text,
         choices: parsed.choices,
-        kind: 'prediction',
+        // "Who's more likely" questions compare the PERSON chosen, not the button pressed.
+        kind: parsed.choices[0] === 'Me' && parsed.choices[1] === 'You' ? 'who' : 'choice',
         explanationPrompt: parsed.prompt ?? pack.defaultPrompt,
         tags: [pack.category, ['easy', 'medium', 'hard'][difficulty - 1]!],
         specialRounds: specialTags(pack, difficulty),
@@ -78,7 +90,7 @@ function buildTrivia(): QuestionRecord[] {
       text: t.q,
       choices: choices as [string, string, string, string],
       kind: 'trivia',
-      explanationPrompt: 'Do you think they know this one?',
+      explanationPrompt: 'How sure are you?',
       tags: ['quiz', 'trivia'],
       specialRounds: t.difficulty === 3 ? ['impossible'] : [],
       answerIndex: slot,

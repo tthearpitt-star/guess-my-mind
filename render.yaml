@@ -3,7 +3,7 @@
 # Deploy: Render Dashboard → New → Blueprint → pick this repo → Apply.
 services:
   - type: web
-    name: guess-my-mind
+    name: soul-sync
     runtime: node
     plan: free
     region: singapore

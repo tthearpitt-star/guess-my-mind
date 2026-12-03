@@ -2,7 +2,7 @@ import { CATEGORIES, CATEGORY_IDS, GAME_MODES, modeById, TIMER_OPTIONS } from '@
 import type { CategoryId, ExplanationMode, GameModeId, RoomSettings } from '@shared/types/index.ts';
 import { useState } from 'react';
 import { NamedIcon } from '../components/Icon';
-import { Button, cx, PageShell, Panel, SectionLabel, Segmented, Toggle } from '../components/ui';
+import { Button, cx, PageShell, Panel, SectionLabel, Segmented, Sheet, Toggle } from '../components/ui';
 import { useT } from '../i18n';
 import { createRoom, settingsForMode } from '../services/actions';
 import { emitAck } from '../services/socket';
@@ -17,14 +17,45 @@ export default function CreateRoom({ editing }: { editing?: boolean }) {
   const setEditing = useUi((s) => s.setEditingRoomSettings);
   const toast = useUi((s) => s.toast);
   const room = useGame((s) => s.room);
+  const presetIsAdult = !!preset && !!modeById(preset).adult;
   const [settings, setSettings] = useState<RoomSettings>(() =>
-    editing && room ? room.settings : settingsForMode(preset ?? 'classic'),
+    editing && room ? room.settings : settingsForMode(presetIsAdult ? 'romance' : (preset ?? 'classic')),
   );
   const [busy, setBusy] = useState(false);
+  /** Pending action waiting for the 18+ confirmation. */
+  const [adultAsk, setAdultAsk] = useState<null | { mode?: GameModeId; category?: CategoryId }>(() =>
+    !editing && presetIsAdult ? { mode: preset! } : null,
+  );
   const mode = modeById(settings.mode);
 
-  const pickMode = (id: GameModeId) => setSettings(settingsForMode(id, settings));
+  const pickMode = (id: GameModeId) => {
+    if (modeById(id).adult && !settings.spicy) {
+      setAdultAsk({ mode: id });
+      return;
+    }
+    setSettings(settingsForMode(id, settings));
+  };
+  const confirmAdult = () => {
+    const base = { ...settings, spicy: true };
+    if (adultAsk?.mode) setSettings(settingsForMode(adultAsk.mode, base));
+    else if (adultAsk?.category) setSettings({ ...base, categories: Array.from(new Set([...base.categories, adultAsk.category])) });
+    else setSettings({ ...base, categories: Array.from(new Set<CategoryId>([...base.categories, 'spicy'])) });
+    setAdultAsk(null);
+  };
+  const setSpicy = (on: boolean) => {
+    if (on) {
+      setAdultAsk({});
+      return;
+    }
+    const categories = settings.categories.filter((c) => !CATEGORIES.find((x) => x.id === c)?.adult);
+    const next = { ...settings, spicy: false, categories: categories.length ? categories : ['romance' as CategoryId] };
+    setSettings(mode.adult ? settingsForMode('romance', next) : next);
+  };
   const toggleCategory = (id: CategoryId) => {
+    if (CATEGORIES.find((c) => c.id === id)?.adult && !settings.spicy) {
+      setAdultAsk({ category: id });
+      return;
+    }
     const has = settings.categories.includes(id);
     const next = has ? settings.categories.filter((c) => c !== id) : [...settings.categories, id];
     setSettings({ ...settings, categories: next });
@@ -37,6 +68,10 @@ export default function CreateRoom({ editing }: { editing?: boolean }) {
   const submit = async () => {
     if (settings.categories.length === 0) {
       toast('Pick at least one category', 'warning');
+      return;
+    }
+    if (mode.adult && !settings.spicy) {
+      setAdultAsk({ mode: mode.id });
       return;
     }
     setBusy(true);
@@ -79,7 +114,10 @@ export default function CreateRoom({ editing }: { editing?: boolean }) {
               <span className="flex h-8 w-8 items-center justify-center rounded-xl" style={{ background: `${m.accent}33`, color: m.accent }}>
                 <NamedIcon name={m.icon} size={18} />
               </span>
-              <span className="text-sm font-bold leading-tight">{m.name}</span>
+              <span className="text-sm font-bold leading-tight">
+                {m.name}
+                {m.adult && <span className="ml-1 rounded bg-red-500/30 px-1 text-[10px] font-black text-red-200">18+</span>}
+              </span>
               <span className="text-xs leading-snug text-muted">{m.tagline}</span>
             </button>
           );
@@ -120,6 +158,7 @@ export default function CreateRoom({ editing }: { editing?: boolean }) {
             onChange={(explanation) => setSettings({ ...settings, explanation })}
           />
         </div>
+        <Toggle label={`🌶️ ${t('create.spicy')}`} hint={t('create.spicyHint')} checked={settings.spicy} onChange={setSpicy} />
         <Toggle
           label={t('create.special')}
           hint={t('create.specialHint')}
@@ -137,7 +176,11 @@ export default function CreateRoom({ editing }: { editing?: boolean }) {
           <Button size="sm" variant="ghost" onClick={() => setSettings({ ...settings, categories: [...mode.defaultCategories] })}>
             {t('create.modeDefaults')}
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => setSettings({ ...settings, categories: [...CATEGORY_IDS] })}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setSettings({ ...settings, categories: CATEGORY_IDS.filter((c) => settings.spicy || !CATEGORIES.find((x) => x.id === c)?.adult) })}
+          >
             {t('create.all')}
           </Button>
         </div>
@@ -155,10 +198,23 @@ export default function CreateRoom({ editing }: { editing?: boolean }) {
               style={active ? { borderColor: c.color, background: `${c.color}2e`, boxShadow: `0 0 14px -4px ${c.color}` } : undefined}
             >
               <span aria-hidden>{c.emoji}</span> {c.name}
+              {c.adult && !settings.spicy && <span aria-label="locked"> 🔒</span>}
             </button>
           );
         })}
       </div>
+
+      <Sheet open={!!adultAsk} onClose={() => setAdultAsk(null)} title={t('adult.title')}>
+        <p className="mb-4 text-sm text-muted">{t('adult.body')}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="danger" onClick={confirmAdult}>
+            🌶️ {t('adult.confirm')}
+          </Button>
+          <Button variant="secondary" onClick={() => setAdultAsk(null)}>
+            {t('adult.cancel')}
+          </Button>
+        </div>
+      </Sheet>
     </PageShell>
   );
 }

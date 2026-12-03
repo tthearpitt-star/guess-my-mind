@@ -8,8 +8,8 @@ export function reactionFor(room: RoomSnapshot | null, playerId: string): Avatar
   if (!player) return 'idle';
   if (!player.connected) return 'confused';
   if (room.status === 'finished' && room.summary) {
-    if (room.summary.isDraw) return 'celebrating';
-    return room.summary.winnerId === playerId ? 'victory' : 'laughing';
+    const c = room.summary.sync.compatibility;
+    return c >= 60 ? 'victory' : c >= 30 ? 'celebrating' : 'laughing';
   }
   if (room.status === 'lobby') return player.ready ? 'celebrating' : 'idle';
   const r = room.round;
@@ -17,9 +17,8 @@ export function reactionFor(room: RoomSnapshot | null, playerId: string): Avatar
   if (r.phase === 'answering') return r.submitted[playerId] ? 'idle' : 'thinking';
   if (r.phase === 'locked') return 'surprised';
   if (r.reveal) {
-    if (r.reveal.correctPrediction[playerId]) return 'celebrating';
-    if (r.reveal.matched) return 'laughing';
-    return r.number % 2 ? 'facepalm' : 'confused';
+    if (r.reveal.matched) return r.reveal.streak >= 3 ? 'victory' : 'celebrating';
+    return r.number % 3 === 0 ? 'facepalm' : r.number % 3 === 1 ? 'laughing' : 'confused';
   }
   return 'idle';
 }

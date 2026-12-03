@@ -68,8 +68,15 @@ export const roomSettingsSchema = z
       .int()
       .refine((n) => (TIMER_OPTIONS as readonly number[]).includes(n), 'Invalid timer'),
     explanation: z.enum(['off', 'optional', 'required']),
+    spicy: z.boolean(),
   })
-  .strict();
+  .strict()
+  .superRefine((s, ctx) => {
+    const mode = GAME_MODES.find((m) => m.id === s.mode);
+    if (mode?.adult && !s.spicy) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Confirm everyone is 18+ to play Spicy mode', path: ['spicy'] });
+    }
+  });
 
 const codePattern = new RegExp(`^[${ROOM_CODE_ALPHABET}]{${ROOM_CODE_LENGTH}}$`);
 export const roomCodeSchema = z
@@ -88,16 +95,12 @@ export const submitAnswerSchema = z
   .object({
     roundId: z.string().min(1).max(64),
     questionId: z.string().min(1).max(64),
-    personalChoice: choice,
-    predictedChoice: choice.nullable(),
+    choice,
     explanation: z.string().max(EXPLANATION_MAX * 2).transform(cleanText).pipe(z.string().max(EXPLANATION_MAX)),
-    doubleDown: z.boolean(),
   })
   .strict();
 
-export const grantReasoningSchema = z
-  .object({ roundId: z.string().min(1).max(64), predictorId: z.string().min(1).max(64) })
-  .strict();
+export const heartSchema = z.object({ roundId: z.string().min(1).max(64) }).strict();
 
 export const nextRoundSchema = z.object({ roundId: z.string().min(1).max(64) }).strict();
 

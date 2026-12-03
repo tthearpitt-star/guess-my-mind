@@ -24,10 +24,16 @@ describe('validation', () => {
     expect(roomSettingsSchema.safeParse({ ...DEFAULT_SETTINGS, hacked: true }).success).toBe(false);
   });
 
+  it('requires the 18+ confirmation for Spicy mode', () => {
+    expect(roomSettingsSchema.safeParse({ ...DEFAULT_SETTINGS, mode: 'spicy', spicy: false }).success).toBe(false);
+    expect(roomSettingsSchema.safeParse({ ...DEFAULT_SETTINGS, mode: 'spicy', spicy: true }).success).toBe(true);
+  });
+
   it('rejects scores or extra fields smuggled into a submission', () => {
-    const base = { roundId: 'r1', questionId: 'q1', personalChoice: 1, predictedChoice: 2, explanation: 'hi', doubleDown: false };
+    const base = { roundId: 'r1', questionId: 'q1', choice: 1, explanation: 'hi' };
     expect(submitAnswerSchema.safeParse(base).success).toBe(true);
     expect(submitAnswerSchema.safeParse({ ...base, score: 9999 }).success).toBe(false);
-    expect(submitAnswerSchema.safeParse({ ...base, personalChoice: 4 }).success).toBe(false);
+    expect(submitAnswerSchema.safeParse({ ...base, choice: 4 }).success).toBe(false);
+    expect(submitAnswerSchema.safeParse({ ...base, predictedChoice: 2 }).success).toBe(false);
   });
 });

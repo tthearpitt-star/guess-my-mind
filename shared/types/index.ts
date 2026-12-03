@@ -2,17 +2,22 @@
 // Everything here is plain data (no classes) so it can travel over Socket.IO.
 
 export type CategoryId =
+  | 'romance'
+  | 'spicy'
+  | 'whos'
+  | 'deep'
+  | 'adulting'
   | 'everyday'
   | 'funny'
   | 'food'
   | 'family'
   | 'friendship'
-  | 'romance'
   | 'future'
   | 'school'
   | 'personality'
   | 'travel'
   | 'entertainment'
+  | 'music'
   | 'darkfantasy'
   | 'survival'
   | 'money'
@@ -27,30 +32,37 @@ export type ChoiceIndex = 0 | 1 | 2 | 3;
 
 export type GameModeId =
   | 'classic'
-  | 'perfect_match'
+  | 'romance'
+  | 'spicy'
+  | 'deep_talk'
   | 'chaos'
   | 'memory'
-  | 'reverse'
-  | 'impossible'
   | 'speed'
   | 'friendship'
-  | 'couple'
-  | 'future'
   | 'family'
+  | 'future'
+  | 'impossible'
   | 'random_chaos';
 
 export type SpecialRoundId =
+  | 'heart_to_heart'
+  | 'double_or_nothing'
+  | 'speed_sync'
   | 'impossible'
   | 'memory'
-  | 'reverse'
-  | 'perfect_match'
   | 'chaos'
-  | 'double_or_nothing'
   | 'mystery'
   | 'final_battle';
 
 export type ExplanationMode = 'off' | 'optional' | 'required';
-export type QuestionKind = 'prediction' | 'trivia';
+
+/**
+ * - choice:  everyone picks the option that's true for them.
+ * - who:     "Who's more likely to…?" — choice 0 = "Me", 1 = "You", so the server compares
+ *            the PERSON each player pointed at (Alice→"Me" matches Bob→"You").
+ * - trivia:  a real fact question; the answer key stays on the server.
+ */
+export type QuestionKind = 'choice' | 'who' | 'trivia';
 
 /** A question as clients see it. Trivia answer keys never appear here. */
 export interface PublicQuestion {
@@ -71,21 +83,18 @@ export interface QuestionRecord extends PublicQuestion {
   answerIndex?: ChoiceIndex;
 }
 
-/** Fully resolved scoring + flow rules for one round. */
+/** Fully resolved scoring + flow rules for one round. All points go to the shared Sync Score. */
 export interface RoundRules {
   timerSeconds: number; // 0 = untimed
-  requiresPrediction: boolean;
-  perspective: 'self' | 'reverse';
-  predictionPoints: number;
-  reasoningBonus: number;
-  surpriseBonus: number;
-  matchReward: number;
+  matchPoints: number;
+  streakBonus: number; // extra points per consecutive match after the first
+  streakCap: number;
   speedBonusMax: number;
-  memoryBonus: number;
+  heartBonus: number; // a player "hearts" their partner's reason
   doubleOrNothing: boolean;
   doubleLoss: number;
   explanation: ExplanationMode;
-  triviaPoints: number;
+  triviaBonus: number; // both picked the correct trivia answer
 }
 
 export interface ModeConfig {
@@ -95,6 +104,8 @@ export interface ModeConfig {
   description: string;
   icon: string; // lucide icon name
   accent: string;
+  /** Spicy modes need the host to confirm everyone is 18+. */
+  adult?: boolean;
   defaultRounds: number;
   roundOptions: number[];
   defaultCategories: CategoryId[];
@@ -113,8 +124,6 @@ export interface SpecialRoundConfig {
   description: string;
   rulesText: string;
   icon: string;
-  categoryPool?: CategoryId[];
-  difficulties?: Difficulty[];
 }
 
 export interface CategoryMeta {
@@ -123,6 +132,7 @@ export interface CategoryMeta {
   emoji: string;
   description: string;
   color: string;
+  adult?: boolean;
 }
 
 export interface AvatarConfig {
@@ -142,6 +152,8 @@ export interface RoomSettings {
   specialRounds: boolean;
   timerSeconds: number;
   explanation: ExplanationMode;
+  /** Host confirmed everyone is 18+ — unlocks the Spicy category and mode. */
+  spicy: boolean;
 }
 
 export type RoomStatus = 'lobby' | 'playing' | 'finished' | 'abandoned';
@@ -153,41 +165,30 @@ export interface PublicPlayer {
   avatar: AvatarConfig;
   connected: boolean;
   ready: boolean;
-  score: number;
+  /** Hearts this player's reasons received from their partner this match. */
+  hearts: number;
   isHost: boolean;
   wantsRematch: boolean;
 }
 
 export interface OwnSubmission {
-  personalChoice: ChoiceIndex | null;
-  predictedChoice: ChoiceIndex | null;
+  choice: ChoiceIndex | null;
   explanation: string;
-  doubleDown: boolean;
 }
 
-export type ScoreReason =
-  | 'PREDICTION_CORRECT'
-  | 'REASONING_MATCH'
-  | 'MEMORY_BONUS'
-  | 'SURPRISE'
-  | 'PERFECT_MATCH'
-  | 'SPEED'
-  | 'DOUBLE_WIN'
-  | 'DOUBLE_LOSS'
-  | 'TRIVIA_CORRECT';
+export type ScoreReason = 'MATCH' | 'STREAK' | 'SPEED' | 'HEART' | 'DOUBLE_WIN' | 'DOUBLE_LOSS' | 'TRIVIA_BONUS' | 'FINAL_SYNC';
 
+/** A change to the shared Sync Score. `playerId` is set for hearts (who received it). */
 export interface ScoreEventPublic {
-  playerId: string;
   points: number;
   reason: ScoreReason;
   label: string;
+  playerId: string | null;
 }
 
 export interface RevealedAnswer {
-  personalChoice: ChoiceIndex | null;
-  predictedChoice: ChoiceIndex | null;
+  choice: ChoiceIndex | null;
   explanation: string;
-  doubleDown: boolean;
   timedOut: boolean;
   elapsedMs: number | null;
 }
@@ -196,17 +197,17 @@ export interface RevealPayload {
   roundId: string;
   syncCode: string;
   answers: Record<string, RevealedAnswer>;
-  correctPrediction: Record<string, boolean>;
   matched: boolean;
   triviaAnswerIndex: ChoiceIndex | null;
   scoreEvents: ScoreEventPublic[];
-  roundPoints: Record<string, number>;
-  totals: Record<string, number>;
+  roundPoints: number;
+  total: number;
+  streak: number;
   commentary: string;
-  /** predictorId -> true once the predicted player confirmed the reasoning. */
-  reasoningGranted: Record<string, boolean>;
-  /** predictorId -> whether the predicted player can still grant a bonus. */
-  reasoningEligible: Record<string, boolean>;
+  /** giverId → true once that player hearted their partner's reason this round. */
+  hearted: Record<string, boolean>;
+  /** giverId → whether they can still heart their partner's reason. */
+  canHeart: Record<string, boolean>;
 }
 
 export interface PublicRound {
@@ -228,18 +229,15 @@ export interface PublicRound {
   nextReady: Record<string, boolean>;
 }
 
-export interface PlayerMatchStats {
-  playerId: string;
-  name: string;
+/** The shared, cooperative score of the pair. */
+export interface SyncState {
   score: number;
-  correctPredictions: number;
-  predictionAttempts: number;
-  accuracy: number; // 0-100
-  reasoningBonuses: number;
-  surpriseBonuses: number;
   matches: number;
+  answered: number;
+  streak: number;
   bestStreak: number;
-  timesReadCorrectly: number;
+  /** matches / answered rounds, 0-100. */
+  compatibility: number;
 }
 
 export interface Highlight {
@@ -249,18 +247,34 @@ export interface Highlight {
   detail: string;
 }
 
+export interface Verdict {
+  title: string;
+  emoji: string;
+  line: string;
+}
+
+export interface CategorySync {
+  category: CategoryId;
+  matches: number;
+  rounds: number;
+}
+
 export interface FinalSummary {
   matchId: string;
-  winnerId: string | null;
-  isDraw: boolean;
-  stats: Record<string, PlayerMatchStats>;
-  mostPredictableId: string | null;
-  mostUnpredictableId: string | null;
-  funniestAnswer: Highlight | null;
-  biggestSurprise: Highlight | null;
-  unexpectedMatch: Highlight | null;
-  totalRounds: number;
   mode: GameModeId;
+  totalRounds: number;
+  sync: SyncState;
+  verdict: Verdict;
+  names: Record<string, string>;
+  hearts: Record<string, number>;
+  avgSpeedMs: Record<string, number | null>;
+  mostRomanticId: string | null;
+  quickestId: string | null;
+  bestCategory: CategorySync | null;
+  worstCategory: CategorySync | null;
+  sweetestMatch: Highlight | null;
+  biggestMismatch: Highlight | null;
+  funniestAnswer: Highlight | null;
   completedAt: number;
 }
 
@@ -270,6 +284,7 @@ export interface RoomSnapshot {
   hostId: string;
   settings: RoomSettings;
   players: PublicPlayer[];
+  sync: SyncState;
   round: PublicRound | null;
   summary: FinalSummary | null;
   matchId: string | null;

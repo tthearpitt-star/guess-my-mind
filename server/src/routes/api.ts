@@ -26,7 +26,8 @@ export function apiRouter(deps: ApiDeps): Router {
       ...c,
       count: qs.length,
       byDifficulty: [1, 2, 3].map((d) => qs.filter((q) => q.difficulty === d).length),
-      samples: qs.filter((q) => q.kind === 'prediction').slice(0, 3).map((q) => q.text),
+      // Adult samples are only shown inside an 18+ room, never on the public browse page.
+      samples: c.adult ? [] : qs.filter((q) => q.kind !== 'trivia').slice(0, 3).map((q) => q.text),
     };
   });
   const meta = { modes: GAME_MODES, specials: SPECIAL_ROUNDS, categories, totalQuestions: deps.questions.length };
@@ -64,6 +65,7 @@ export function apiRouter(deps: ApiDeps): Router {
       joinable: room.status === 'lobby' && room.players.length < 2,
       hostName: host?.name ?? 'Someone',
       mode: room.settings.mode,
+      spicy: room.settings.spicy,
       players: room.players.length,
     });
   });

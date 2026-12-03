@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, modeById } from '@shared/constants/index.ts';
+import { ADULT_CATEGORIES, DEFAULT_SETTINGS, modeById } from '@shared/constants/index.ts';
 import type { GameModeId, RoomSettings } from '@shared/types/index.ts';
 import { useGame } from '../stores/gameStore';
 import { useUi } from '../stores/uiStore';
@@ -10,11 +10,13 @@ const ui = () => useUi.getState();
 /** Build sensible settings for a mode (used by Play Now and the mode presets). */
 export function settingsForMode(mode: GameModeId, base: RoomSettings = DEFAULT_SETTINGS): RoomSettings {
   const m = modeById(mode);
+  // Never carry adult categories into a room that hasn't confirmed 18+.
+  const categories = m.defaultCategories.filter((c) => base.spicy || !ADULT_CATEGORIES.includes(c));
   return {
     ...base,
     mode,
     rounds: m.defaultRounds,
-    categories: [...m.defaultCategories],
+    categories: categories.length ? categories : ['romance'],
     timerSeconds: m.fixedTimer ?? m.rules.timerSeconds,
     explanation: m.fixedExplanation ?? m.rules.explanation,
   };

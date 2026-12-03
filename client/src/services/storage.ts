@@ -4,7 +4,7 @@ const KEYS = {
   token: 'gmm.session',
   profile: 'gmm.profile',
   settings: 'gmm.settings',
-  stats: 'gmm.stats',
+  stats: 'soulsync.stats',
 } as const;
 
 // Storage can throw (private mode, disabled storage, embedded webviews) — never let that crash the game.
@@ -33,36 +33,31 @@ export interface MatchRecord {
   matchId: string;
   date: number;
   mode: string;
-  opponent: string;
-  myScore: number;
-  theirScore: number;
-  result: 'win' | 'loss' | 'draw';
-  accuracy: number;
+  partner: string;
+  syncScore: number;
+  compatibility: number;
+  verdict: string;
 }
 
 export interface LocalStats {
   gamesPlayed: number;
-  wins: number;
-  losses: number;
-  draws: number;
-  predictionsCorrect: number;
-  predictionsTotal: number;
+  totalMatches: number;
+  totalAnswered: number;
+  bestCompatibility: number;
   bestStreak: number;
-  totalPoints: number;
-  reasoningBonuses: number;
+  bestSyncScore: number;
+  heartsReceived: number;
   history: MatchRecord[];
 }
 
 export const EMPTY_STATS: LocalStats = {
   gamesPlayed: 0,
-  wins: 0,
-  losses: 0,
-  draws: 0,
-  predictionsCorrect: 0,
-  predictionsTotal: 0,
+  totalMatches: 0,
+  totalAnswered: 0,
+  bestCompatibility: 0,
   bestStreak: 0,
-  totalPoints: 0,
-  reasoningBonuses: 0,
+  bestSyncScore: 0,
+  heartsReceived: 0,
   history: [],
 };
 
@@ -73,36 +68,34 @@ export const storage = {
   setProfile: (p: StoredProfile) => write(KEYS.profile, p),
   getSettings: <T>() => read<T>(KEYS.settings),
   setSettings: (s: unknown) => write(KEYS.settings, s),
-  getStats: (): LocalStats => ({ ...EMPTY_STATS, ...(read<LocalStats>(KEYS.stats) ?? {}) }),
+  getStats: (): LocalStats => {
+    const saved = read<LocalStats>(KEYS.stats);
+    return { ...EMPTY_STATS, ...(saved ?? {}), history: Array.isArray(saved?.history) ? saved.history : [] };
+  },
 
   /** Fold a finished match into local stats exactly once per match id. */
   recordMatch(summary: FinalSummary, me: string): LocalStats {
     const stats = storage.getStats();
     if (stats.history.some((h) => h.matchId === summary.matchId)) return stats;
-    const mine = summary.stats[me];
-    const theirs = Object.values(summary.stats).find((s) => s.playerId !== me);
-    if (!mine) return stats;
-    const result: MatchRecord['result'] = summary.isDraw ? 'draw' : summary.winnerId === me ? 'win' : 'loss';
+    const partnerId = Object.keys(summary.names).find((id) => id !== me);
+    const { sync } = summary;
     const next: LocalStats = {
       gamesPlayed: stats.gamesPlayed + 1,
-      wins: stats.wins + (result === 'win' ? 1 : 0),
-      losses: stats.losses + (result === 'loss' ? 1 : 0),
-      draws: stats.draws + (result === 'draw' ? 1 : 0),
-      predictionsCorrect: stats.predictionsCorrect + mine.correctPredictions,
-      predictionsTotal: stats.predictionsTotal + mine.predictionAttempts,
-      bestStreak: Math.max(stats.bestStreak, mine.bestStreak),
-      totalPoints: stats.totalPoints + mine.score,
-      reasoningBonuses: stats.reasoningBonuses + mine.reasoningBonuses,
+      totalMatches: stats.totalMatches + sync.matches,
+      totalAnswered: stats.totalAnswered + sync.answered,
+      bestCompatibility: Math.max(stats.bestCompatibility, sync.compatibility),
+      bestStreak: Math.max(stats.bestStreak, sync.bestStreak),
+      bestSyncScore: Math.max(stats.bestSyncScore, sync.score),
+      heartsReceived: stats.heartsReceived + (summary.hearts[me] ?? 0),
       history: [
         {
           matchId: summary.matchId,
           date: summary.completedAt,
           mode: summary.mode,
-          opponent: theirs?.name ?? 'Opponent',
-          myScore: mine.score,
-          theirScore: theirs?.score ?? 0,
-          result,
-          accuracy: mine.accuracy,
+          partner: (partnerId && summary.names[partnerId]) || 'Partner',
+          syncScore: sync.score,
+          compatibility: sync.compatibility,
+          verdict: `${summary.verdict.emoji} ${summary.verdict.title}`,
         },
         ...stats.history,
       ].slice(0, 25),

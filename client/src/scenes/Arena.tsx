@@ -1,6 +1,6 @@
 import { Grid, PerformanceMonitor, Sparkles } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { DEFAULT_AVATAR } from '@shared/constants/index.ts';
 import type { AvatarConfig } from '@shared/types/index.ts';
@@ -18,7 +18,7 @@ interface SeatInfo {
   id: string;
   avatar: AvatarConfig;
   reaction: AvatarReaction;
-  score: number;
+  hearts: number;
   color: string;
 }
 
@@ -137,21 +137,31 @@ function NeonStructures({ reduced }: { reduced: boolean }) {
   );
 }
 
-function CenterOrb({ mode, reduced }: { mode: SceneMode; reduced: boolean }) {
+function CenterOrb({ mode, reduced, sync, matched }: { mode: SceneMode; reduced: boolean; sync: number; matched: boolean | null }) {
   const shell = useRef<THREE.Mesh>(null);
   const core = useRef<THREE.Mesh>(null);
+  const coreMat = useRef<THREE.MeshStandardMaterial>(null);
   const group = useRef<THREE.Group>(null);
+  const purple = useMemo(() => new THREE.Color('#9333ea'), []);
+  const pink = useMemo(() => new THREE.Color('#f43f5e'), []);
+  const tint = useMemo(() => new THREE.Color(), []);
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
     const hyped = mode === 'reveal';
-    const speed = reduced ? 0 : hyped ? 2.4 : 0.4;
+    const synced = hyped && matched === true;
+    const speed = reduced ? 0 : hyped ? (synced ? 3.2 : 1.6) : 0.4;
     if (shell.current) {
       shell.current.rotation.y += delta * speed;
       shell.current.rotation.x += delta * speed * 0.4;
     }
     if (core.current) {
-      const pulse = reduced ? 1 : 1 + Math.sin(t * (hyped ? 8 : 2)) * (hyped ? 0.18 : 0.06);
-      core.current.scale.setScalar(pulse);
+      const pulse = reduced ? 1 : 1 + Math.sin(t * (synced ? 10 : hyped ? 6 : 2)) * (synced ? 0.25 : hyped ? 0.12 : 0.06);
+      core.current.scale.setScalar(pulse * (synced ? 1.35 : 1));
+    }
+    if (coreMat.current) {
+      // The orb turns from violet to rose as the pair gets more in sync.
+      tint.copy(purple).lerp(pink, synced ? 1 : Math.min(1, sync / 100));
+      coreMat.current.emissive.lerp(tint, Math.min(1, delta * 3));
     }
     if (group.current) {
       const s = mode === 'final' ? 0.001 : hyped ? 1.25 : 1;
@@ -167,17 +177,17 @@ function CenterOrb({ mode, reduced }: { mode: SceneMode; reduced: boolean }) {
       </mesh>
       <mesh ref={core}>
         <sphereGeometry args={[0.3, 24, 16]} />
-        <meshStandardMaterial color="#c084fc" emissive="#9333ea" emissiveIntensity={2.5} toneMapped={false} />
+        <meshStandardMaterial ref={coreMat} color="#f9a8d4" emissive="#9333ea" emissiveIntensity={2.5} toneMapped={false} />
       </mesh>
     </group>
   );
 }
 
-function Podium({ x, color, score, maxScore, reduced }: { x: number; color: string; score: number; maxScore: number; reduced: boolean }) {
+function Podium({ x, color, hearts, reduced }: { x: number; color: string; hearts: number; reduced: boolean }) {
   const bar = useRef<THREE.Mesh>(null);
   const ring = useRef<THREE.MeshStandardMaterial>(null);
   useFrame((state, delta) => {
-    const ratio = maxScore > 0 ? Math.min(1, score / maxScore) : 0;
+    const ratio = Math.min(1, hearts / 6);
     if (bar.current) {
       const h = 0.05 + ratio * 1.6;
       bar.current.scale.y = damp(bar.current.scale.y, h, 3, delta);
@@ -199,7 +209,7 @@ function Podium({ x, color, score, maxScore, reduced }: { x: number; color: stri
         <torusGeometry args={[0.96, 0.025, 8, 48]} />
         <meshBasicMaterial color={color} toneMapped={false} transparent opacity={0.6} />
       </mesh>
-      {/* score pillar */}
+      {/* heart pillar: grows with hearts received */}
       <group position={[x < 0 ? -1.15 : 1.15, 0, 0.2]}>
         <mesh ref={bar} scale={[1, 0.05, 1]}>
           <boxGeometry args={[0.12, 1, 0.12]} />
@@ -210,43 +220,37 @@ function Podium({ x, color, score, maxScore, reduced }: { x: number; color: stri
   );
 }
 
-function Trophy({ x }: { x: number }) {
+function LoveHeart({ sync }: { sync: number }) {
   const ref = useRef<THREE.Group>(null);
-  const points = useMemo(
-    () => [
-      [0, 0],
-      [0.32, 0.02],
-      [0.3, 0.1],
-      [0.08, 0.16],
-      [0.07, 0.42],
-      [0.16, 0.5],
-      [0.34, 0.68],
-      [0.4, 1.0],
-      [0.36, 1.02],
-      [0.3, 0.72],
-      [0, 0.62],
-    ].map(([a, b]) => new THREE.Vector2(a, b)),
-    [],
-  );
+  const geometry = useMemo(() => {
+    const shape = new THREE.Shape();
+    shape.moveTo(0.5, 0.5);
+    shape.bezierCurveTo(0.5, 0.5, 0.4, 0, 0, 0);
+    shape.bezierCurveTo(-0.6, 0, -0.6, 0.7, -0.6, 0.7);
+    shape.bezierCurveTo(-0.6, 1.1, -0.3, 1.54, 0.5, 1.9);
+    shape.bezierCurveTo(1.2, 1.54, 1.6, 1.1, 1.6, 0.7);
+    shape.bezierCurveTo(1.6, 0.7, 1.6, 0, 1.0, 0);
+    shape.bezierCurveTo(0.7, 0, 0.5, 0.5, 0.5, 0.5);
+    const g = new THREE.ExtrudeGeometry(shape, { depth: 0.35, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.12, bevelThickness: 0.12 });
+    g.center();
+    return g;
+  }, []);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  const size = 0.55 + (Math.min(100, sync) / 100) * 0.45;
   useFrame((state, delta) => {
     if (!ref.current) return;
-    ref.current.rotation.y += delta * 0.9;
-    ref.current.position.y = damp(ref.current.position.y, 2.55 + Math.sin(state.clock.elapsedTime * 1.5) * 0.08, 3, delta);
+    const t = state.clock.elapsedTime;
+    ref.current.rotation.y += delta * 0.8;
+    const beat = 1 + Math.max(0, Math.sin(t * 5)) * 0.08;
+    ref.current.scale.setScalar(damp(ref.current.scale.x, size * beat, 6, delta));
+    ref.current.position.y = damp(ref.current.position.y, 2.7 + Math.sin(t * 1.5) * 0.08, 3, delta);
   });
-  const gold = <meshStandardMaterial color="#fbbf24" metalness={0.9} roughness={0.18} emissive="#b45309" emissiveIntensity={0.35} />;
   return (
-    <group ref={ref} position={[x, 6, 0]} scale={0.85}>
-      <mesh>
-        <latheGeometry args={[points, 28]} />
-        {gold}
+    <group ref={ref} position={[0, 6, 0]} scale={0.01}>
+      <mesh geometry={geometry} rotation={[0, 0, Math.PI]}>
+        <meshStandardMaterial color="#fb7185" emissive="#e11d48" emissiveIntensity={0.9} metalness={0.4} roughness={0.25} />
       </mesh>
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * 0.42, 0.78, 0]} rotation={[0, 0, s * 0.2]}>
-          <torusGeometry args={[0.13, 0.03, 8, 20]} />
-          {gold}
-        </mesh>
-      ))}
-      <pointLight color="#fbbf24" intensity={6} distance={4} decay={2} position={[0, 0.8, 0.6]} />
+      <pointLight color="#fb7185" intensity={8} distance={5} decay={2} position={[0, 0, 1]} />
     </group>
   );
 }
@@ -272,25 +276,18 @@ function Lights({ reduced }: { reduced: boolean }) {
   );
 }
 
-function Seats({ seats, mode, reduced, emotes }: { seats: (SeatInfo | null)[]; mode: SceneMode; reduced: boolean; emotes: ReturnType<typeof useGame.getState>['emotes'] }) {
+function Seats({ seats, mode, reduced, emotes, sync }: { seats: (SeatInfo | null)[]; mode: SceneMode; reduced: boolean; emotes: ReturnType<typeof useGame.getState>['emotes']; sync: number }) {
   const { size } = useThree();
   const portrait = size.width / size.height < 0.9;
   const spread = portrait ? 1.3 : 1.9;
-  const maxScore = Math.max(30, ...seats.map((s) => s?.score ?? 0));
   const final = mode === 'final';
-  const winnerX = (() => {
-    if (!final || !seats[0] || !seats[1]) return null;
-    if (seats[0].reaction === 'victory') return -spread;
-    if (seats[1].reaction === 'victory') return spread;
-    return null;
-  })();
   return (
     <group>
       {seats.map((seat, i) => {
         const x = (i === 0 ? -1 : 1) * spread;
         return (
           <group key={i}>
-            <Podium x={x} color={seat?.color ?? '#6d28d9'} score={seat?.score ?? 0} maxScore={maxScore} reduced={reduced} />
+            <Podium x={x} color={seat?.color ?? '#6d28d9'} hearts={seat?.hearts ?? 0} reduced={reduced} />
             {seat ? (
               <Avatar3D
                 avatar={seat.avatar}
@@ -306,7 +303,7 @@ function Seats({ seats, mode, reduced, emotes }: { seats: (SeatInfo | null)[]; m
           </group>
         );
       })}
-      {winnerX !== null && <Trophy x={winnerX} />}
+      {final && <LoveHeart sync={sync} />}
     </group>
   );
 }
@@ -323,14 +320,15 @@ export default function Arena({ mode, tier, reduced }: { mode: SceneMode; tier: 
       const meP = room.players.find((p) => p.id === room.youId);
       const opp = room.players.find((p) => p.id !== room.youId);
       const seat = (p: typeof meP): SeatInfo | null =>
-        p ? { id: p.id, avatar: p.avatar, reaction: reactionFor(room, p.id), score: p.score, color: p.avatar.color } : null;
+        p ? { id: p.id, avatar: p.avatar, reaction: reactionFor(room, p.id), hearts: p.hearts, color: p.avatar.color } : null;
       return [seat(meP), seat(opp)];
     }
     const avatar = profile?.avatar ?? DEFAULT_AVATAR;
-    return [{ id: 'me', avatar: { ...DEFAULT_AVATAR, ...avatar }, reaction: 'idle', score: 0, color: avatar.color }, null];
+    return [{ id: 'me', avatar: { ...DEFAULT_AVATAR, ...avatar }, reaction: 'idle', hearts: 0, color: avatar.color }, null];
   }, [room, profile]);
 
-  const winnerSide = room?.summary?.winnerId ? (room.summary.winnerId === room.youId ? -1 : 1) : 0;
+  const sync = room?.summary?.sync.compatibility ?? room?.sync.compatibility ?? 0;
+  const matched = room?.round?.reveal ? room.round.reveal.matched : null;
 
   return (
     <Canvas
@@ -343,11 +341,11 @@ export default function Arena({ mode, tier, reduced }: { mode: SceneMode; tier: 
       <color attach="background" args={['#090714']} />
       <fog attach="fog" args={['#090714', 10, 30]} />
       <Lights reduced={reduced} />
-      <CameraRig mode={mode} winnerSide={winnerSide} reduced={reduced} />
+      <CameraRig mode={mode} winnerSide={0} reduced={reduced} />
       <Floor tier={tier} />
       <NeonStructures reduced={reduced} />
-      <CenterOrb mode={mode} reduced={reduced} />
-      <Seats seats={seats} mode={mode} reduced={reduced} emotes={emotes} />
+      <CenterOrb mode={mode} reduced={reduced} sync={sync} matched={matched} />
+      <Seats seats={seats} mode={mode} reduced={reduced} emotes={emotes} sync={sync} />
       {!reduced && (
         <Sparkles
           count={tier === 'high' ? 90 : 36}

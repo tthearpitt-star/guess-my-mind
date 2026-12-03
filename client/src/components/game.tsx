@@ -1,5 +1,5 @@
 import { categoryById, specialById } from '@shared/constants/index.ts';
-import type { PublicPlayer, PublicRound } from '@shared/types/index.ts';
+import type { PublicPlayer, PublicRound, SyncState } from '@shared/types/index.ts';
 import { motion } from 'framer-motion';
 import { Check, Crown, LogOut, Settings } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
@@ -31,7 +31,7 @@ export function PlayerChip({
     return (
       <div className={cx('glass flex flex-1 items-center gap-2 rounded-2xl p-2', align === 'right' && 'flex-row-reverse text-right')}>
         <div className="flex h-10 w-10 items-center justify-center rounded-full border border-dashed border-line text-muted">?</div>
-        <span className="text-sm text-muted">{t('common.opponent')}</span>
+        <span className="text-sm text-muted">{t('common.partner')}</span>
       </div>
     );
   }
@@ -53,15 +53,48 @@ export function PlayerChip({
         </div>
         <div className="truncate text-xs text-muted">{status}</div>
       </div>
-      <motion.div
-        key={player.score}
-        initial={{ scale: 1.4, color: '#fbbf24' }}
-        animate={{ scale: 1, color: '#ffffff' }}
-        className="px-1 font-display text-xl font-black tabular-nums"
-        aria-label={`${player.score} points`}
-      >
-        {player.score}
-      </motion.div>
+      {player.hearts > 0 && (
+        <motion.div
+          key={player.hearts}
+          initial={{ scale: 1.5 }}
+          animate={{ scale: 1 }}
+          className="px-1 text-sm font-black tabular-nums text-rose-300"
+          aria-label={`${player.hearts} hearts received`}
+        >
+          ❤️{player.hearts}
+        </motion.div>
+      )}
+    </div>
+  );
+}
+
+/** The pair's shared score: a heart that fills up with compatibility. */
+export function SyncMeter({ sync, compact }: { sync: SyncState; compact?: boolean }) {
+  const t = useT();
+  const pct = sync.answered ? sync.compatibility : 0;
+  const size = compact ? 44 : 56;
+  return (
+    <div className="glass flex shrink-0 items-center gap-2 rounded-2xl px-2.5 py-1.5" aria-label={`${t('sync.score')} ${sync.score}, ${pct}% ${t('sync.compat')}`}>
+      <svg viewBox="0 0 32 30" width={size * 0.62} height={size * 0.58} aria-hidden>
+        <defs>
+          <clipPath id="sync-heart">
+            <path d="M16 29 C16 29 1 19.5 1 9.5 C1 4.5 5 1 9.5 1 C12.5 1 14.8 2.7 16 5 C17.2 2.7 19.5 1 22.5 1 C27 1 31 4.5 31 9.5 C31 19.5 16 29 16 29Z" />
+          </clipPath>
+        </defs>
+        <path d="M16 29 C16 29 1 19.5 1 9.5 C1 4.5 5 1 9.5 1 C12.5 1 14.8 2.7 16 5 C17.2 2.7 19.5 1 22.5 1 C27 1 31 4.5 31 9.5 C31 19.5 16 29 16 29Z" fill="rgba(255,255,255,0.08)" stroke="#fb7185" strokeWidth="1.5" />
+        <g clipPath="url(#sync-heart)">
+          <motion.rect x="0" width="32" fill="#fb7185" initial={false} animate={{ y: 30 - (30 * pct) / 100, height: (30 * pct) / 100 }} transition={{ duration: 0.8 }} />
+        </g>
+      </svg>
+      <div className="leading-tight">
+        <motion.div key={sync.score} initial={{ scale: 1.3, color: '#fda4af' }} animate={{ scale: 1, color: '#ffffff' }} className="font-display text-lg font-black tabular-nums">
+          {sync.score}
+        </motion.div>
+        <div className="text-[10px] font-bold uppercase tracking-wider text-muted">
+          {sync.answered ? `${pct}% ${t('sync.compat')}` : t('sync.score')}
+          {sync.streak >= 2 && <span className="ml-1 text-gold">🔥{sync.streak}</span>}
+        </div>
+      </div>
     </div>
   );
 }

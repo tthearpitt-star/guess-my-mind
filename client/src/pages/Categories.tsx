@@ -48,6 +48,7 @@ export default function Categories() {
                   <div className="mb-2 flex gap-2 text-xs text-muted">
                     <span>Easy {meta.byDifficulty[0]}</span>·<span>Medium {meta.byDifficulty[1]}</span>·<span>Hard {meta.byDifficulty[2]}</span>
                   </div>
+                  {c.adult && <p className="text-xs text-red-200">🌶️ 18+ only — unlocked when the host confirms everyone in the room is an adult.</p>}
                   <ul className="space-y-1">
                     {meta.samples.map((s) => (
                       <li key={s} className="text-fg/90">

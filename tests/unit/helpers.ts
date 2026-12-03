@@ -80,14 +80,14 @@ export function startedGame(settings: Partial<RoomSettings> = {}) {
   return ctx;
 }
 
-export function answer(room: Room, playerId: string, personal: number, predicted: number | null, explanation = '', doubleDown = false) {
+export function answer(room: Room, playerId: string, choice: number, explanation = '') {
   const r = room.round!;
-  return room.submit(playerId, {
-    roundId: r.id,
-    questionId: r.question.id,
-    personalChoice: personal,
-    predictedChoice: predicted,
-    explanation,
-    doubleDown,
-  });
+  return room.submit(playerId, { roundId: r.id, questionId: r.question.id, choice, explanation });
+}
+
+/** Force a specific question into the current round (for deterministic who/trivia tests). */
+export function forceQuestion(room: Room, id: string) {
+  const q = loadQuestionBank().find((x) => x.id === id);
+  if (!q) throw new Error(`no question ${id}`);
+  room.round!.question = q;
 }

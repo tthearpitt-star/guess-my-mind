@@ -83,7 +83,7 @@ export async function startServer(opts: { port?: number; clientDir?: string; qui
   await new Promise<void>((resolve) => httpServer.listen(opts.port ?? config.port, config.host, resolve));
   const address = httpServer.address();
   const port = typeof address === 'object' && address ? address.port : config.port;
-  logger.info(`Guess My Mind listening on :${port}`, { env: config.env, db: persistence.enabled });
+  logger.info(`Soul Sync listening on :${port}`, { env: config.env, db: persistence.enabled });
 
   const close = async () => {
     clearInterval(sweeper);

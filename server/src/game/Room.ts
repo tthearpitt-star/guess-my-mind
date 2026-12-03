@@ -17,11 +17,12 @@ import type {
   RoundRules,
   ScoreEventPublic,
   SpecialRoundId,
+  SyncState,
 } from '../../../shared/types/index.ts';
 import type { Clock, Persistence, PlayerProfile, Result } from '../types/index.ts';
 import { commentaryFor } from './commentary.ts';
 import { pickQuestion } from './questionPicker.ts';
-import { applyEvents, reasoningBonusFor, scoreRound, type ScoringSubmission } from './scoring.ts';
+import { applyEvents, ev, scoreRound, type ScoringSubmission } from './scoring.ts';
 import { buildSummary, type CompletedRound } from './summary.ts';
 import { makeSyncCode } from './syncCode.ts';
 
@@ -39,7 +40,7 @@ export interface RoomDeps {
 interface PlayerState extends PlayerProfile {
   connected: boolean;
   ready: boolean;
-  score: number;
+  hearts: number;
   wantsRematch: boolean;
 }
 
@@ -70,6 +71,8 @@ interface RoundState {
 
 const RESUME_GRACE_MS = 10_000;
 
+const emptySync = (): SyncState => ({ score: 0, matches: 0, answered: 0, streak: 0, bestStreak: 0, compatibility: 0 });
+
 export class Room {
   readonly id: string;
   readonly code: string;
@@ -80,6 +83,7 @@ export class Room {
   matchId: string | null = null;
   round: RoundState | null = null;
   summary: FinalSummary | null = null;
+  sync: SyncState = emptySync();
   createdAt: number;
   lastActivity: number;
   finishedAt: number | null = null;
@@ -107,7 +111,7 @@ export class Room {
   // ───────────────────────────── membership ─────────────────────────────
 
   private makePlayer(p: PlayerProfile): PlayerState {
-    return { ...p, connected: true, ready: false, score: 0, wantsRematch: false };
+    return { ...p, connected: true, ready: false, hearts: 0, wantsRematch: false };
   }
 
   hasPlayer(id: string): boolean {
@@ -118,7 +122,7 @@ export class Room {
     return this.players.find((p) => p.id === id);
   }
 
-  opponentOf(id: string): PlayerState | undefined {
+  partnerOf(id: string): PlayerState | undefined {
     return this.players.find((p) => p.id !== id);
   }
 
@@ -199,8 +203,11 @@ export class Room {
   updateSettings(byId: string, settings: RoomSettings): Result {
     if (byId !== this.hostId) return { ok: false, error: 'Only the host can change settings.' };
     if (this.status !== 'lobby') return { ok: false, error: 'Settings are locked during a match.' };
+    const spicyTurnedOn = settings.spicy && !this.settings.spicy;
     this.settings = settings;
+    // Everyone re-confirms by readying up again after the host changes the rules.
     for (const p of this.players) if (p.id !== this.hostId) p.ready = false;
+    if (spicyTurnedOn) this.notice({ kind: 'warning', message: '🌶️ Spicy 18+ questions are now ON for this room' });
     this.touch();
     this.changed();
     return { ok: true };
@@ -211,14 +218,16 @@ export class Room {
     if (this.status !== 'lobby') return { ok: false, error: 'The match already started.' };
     if (this.players.length < 2) return { ok: false, error: 'Waiting for a second player.' };
     if (!this.players.every((p) => p.ready && p.connected)) return { ok: false, error: 'Both players must be connected and ready.' };
+    if (modeById(this.settings.mode).adult && !this.settings.spicy) return { ok: false, error: 'Spicy mode needs the 18+ confirmation.' };
 
     this.status = 'playing';
     this.matchId = this.deps.newId();
     this.summary = null;
     this.completed = [];
     this.scoreKeys.clear();
+    this.sync = emptySync();
     for (const p of this.players) {
-      p.score = 0;
+      p.hearts = 0;
       p.wantsRematch = false;
     }
     this.specialPlan = planSpecialRounds(this.settings, this.deps.random);
@@ -240,6 +249,7 @@ export class Room {
       special,
       used: this.usedQuestions,
       lastCategory: this.round?.question.category ?? null,
+      allowAdult: this.settings.spicy,
       random: this.deps.random,
     });
     this.usedQuestions.add(question.id);
@@ -333,29 +343,14 @@ export class Room {
         this.changed();
         return;
       }
-      r.submissions.set(p.id, {
-        personalChoice: null,
-        predictedChoice: null,
-        explanation: '',
-        doubleDown: false,
-        elapsedMs: null,
-        submittedAt: now,
-        timedOut: true,
-      });
+      r.submissions.set(p.id, { choice: null, explanation: '', elapsedMs: null, submittedAt: now, timedOut: true });
     }
     this.lockRound();
   }
 
   submit(
     playerId: string,
-    input: {
-      roundId: string;
-      questionId: string;
-      personalChoice: number;
-      predictedChoice: number | null;
-      explanation: string;
-      doubleDown: boolean;
-    },
+    input: { roundId: string; questionId: string; choice: number; explanation: string },
   ): Result<{ duplicate: boolean }> {
     const r = this.round;
     if (this.status !== 'playing' || !r) return { ok: false, error: 'No round in progress.' };
@@ -365,46 +360,26 @@ export class Room {
 
     const existing = r.submissions.get(playerId);
     if (existing) {
-      const same =
-        !existing.timedOut &&
-        existing.personalChoice === input.personalChoice &&
-        existing.predictedChoice === (r.rules.requiresPrediction ? input.predictedChoice : null);
-      return same ? { ok: true, data: { duplicate: true } } : { ok: false, error: 'Your answers are already locked.' };
+      const same = !existing.timedOut && existing.choice === input.choice;
+      return same ? { ok: true, data: { duplicate: true } } : { ok: false, error: 'Your answer is already locked.' };
     }
     if (r.phase !== 'answering') return { ok: false, error: 'Answers are locked for this round.' };
-    if (!isChoice(input.personalChoice)) return { ok: false, error: 'Pick one of the four answers.' };
-    let predicted: ChoiceIndex | null = null;
-    if (r.rules.requiresPrediction) {
-      if (input.predictedChoice === null || !isChoice(input.predictedChoice)) {
-        return { ok: false, error: 'Make a prediction for your opponent.' };
-      }
-      predicted = input.predictedChoice;
-    }
+    if (!isChoice(input.choice)) return { ok: false, error: 'Pick one of the four answers.' };
     const explanation = r.rules.explanation === 'off' ? '' : input.explanation.trim();
     if (r.rules.explanation === 'required' && explanation.length < 2) {
-      return { ok: false, error: 'This round needs a short explanation.' };
+      return { ok: false, error: 'This round needs a short reason.' };
     }
 
     const now = this.deps.clock.now();
     const sub: Submission = {
-      personalChoice: input.personalChoice,
-      predictedChoice: predicted,
+      choice: input.choice,
       explanation,
-      doubleDown: r.rules.doubleOrNothing && input.doubleDown,
       elapsedMs: Math.max(0, now - r.startedAt - r.pausedTotal),
       submittedAt: now,
       timedOut: false,
     };
     r.submissions.set(playerId, sub);
-    this.deps.persistence.answerLocked({
-      roundId: r.id,
-      playerId,
-      personalChoice: sub.personalChoice,
-      predictedChoice: sub.predictedChoice,
-      explanation: sub.explanation,
-      doubleDown: sub.doubleDown,
-      submittedAt: now,
-    });
+    this.deps.persistence.answerLocked({ roundId: r.id, playerId, choice: sub.choice, explanation: sub.explanation, submittedAt: now });
     this.touch();
     if (this.players.every((p) => r.submissions.has(p.id))) this.lockRound();
     else this.changed();
@@ -432,65 +407,97 @@ export class Room {
     this.changed();
   }
 
+  /**
+   * What an answer means, for comparison. "Who's more likely" answers resolve to the person
+   * picked, so Alice→"Me" and Bob→"You" both mean Alice and count as a match.
+   */
+  private canonical(q: QuestionRecord, playerId: string, choice: ChoiceIndex | null): string | null {
+    if (choice === null) return null;
+    if (q.kind === 'who' && choice <= 1) {
+      const partner = this.partnerOf(playerId)?.id ?? playerId;
+      return `person:${choice === 0 ? playerId : partner}`;
+    }
+    return `choice:${choice}`;
+  }
+
   private reveal(roundId: string): void {
     const r = this.round;
     if (!r || r.id !== roundId || r.phase !== 'locked') return;
     r.timer = null;
     const ids = this.players.map((p) => p.id);
     const submissions: Record<string, ScoringSubmission> = {};
+    const canonical: Record<string, string | null> = {};
     for (const id of ids) {
       const s = r.submissions.get(id);
       if (s) submissions[id] = s;
+      canonical[id] = this.canonical(r.question, id, s?.choice ?? null);
     }
     const trivia = r.question.kind === 'trivia' ? (r.question.answerIndex ?? null) : null;
-    const result = scoreRound({ rules: r.rules, playerIds: ids, submissions, triviaAnswerIndex: trivia });
+    const result = scoreRound({
+      rules: r.rules,
+      playerIds: ids,
+      submissions,
+      canonical,
+      triviaAnswerIndex: trivia,
+      streakBefore: this.sync.streak,
+      final: r.special === 'final_battle',
+    });
     const applied = this.applyScoreEvents(r.id, result.events);
 
     const answers: Record<string, RevealedAnswer> = {};
     for (const id of ids) {
       const s = r.submissions.get(id);
       answers[id] = {
-        personalChoice: s?.personalChoice ?? null,
-        predictedChoice: s?.predictedChoice ?? null,
+        choice: s?.choice ?? null,
         explanation: s?.explanation ?? '',
-        doubleDown: s?.doubleDown ?? false,
         timedOut: s?.timedOut ?? true,
         elapsedMs: s?.elapsedMs ?? null,
       };
     }
 
-    const bonus = reasoningBonusFor(r.rules);
-    const reasoningEligible: Record<string, boolean> = {};
-    const reasoningGranted: Record<string, boolean> = {};
+    const everyoneAnswered = ids.every((id) => answers[id]!.choice !== null);
+    if (everyoneAnswered) this.sync.answered++;
+    if (result.matched) this.sync.matches++;
+    this.sync.streak = result.streak;
+    this.sync.bestStreak = Math.max(this.sync.bestStreak, result.streak);
+    this.sync.compatibility = this.sync.answered ? Math.round((this.sync.matches / this.sync.answered) * 100) : 0;
+
+    const canHeart: Record<string, boolean> = {};
+    const hearted: Record<string, boolean> = {};
     for (const id of ids) {
-      reasoningEligible[id] = !!bonus && !!result.correctPrediction[id] && (answers[id]?.explanation.length ?? 0) > 0;
-      reasoningGranted[id] = false;
+      const partner = this.partnerOf(id);
+      canHeart[id] = r.rules.heartBonus > 0 && !!partner && (answers[partner.id]?.explanation.length ?? 0) > 0;
+      hearted[id] = false;
     }
 
     const names = [this.players[0]?.name ?? 'Player 1', this.players[1]?.name ?? 'Player 2'] as [string, string];
-    const dl = (id: string | undefined) => !!id && applied.some((e) => e.playerId === id && e.reason === 'DOUBLE_LOSS');
+    const agreedOn =
+      result.matched && r.question.kind === 'who' && (answers[ids[0]!]?.choice ?? 9) <= 1
+        ? (this.player(canonical[ids[0]!]!.slice('person:'.length))?.name ?? null)
+        : null;
     r.reveal = {
       roundId: r.id,
       syncCode: r.syncCode ?? '',
       answers,
-      correctPrediction: result.correctPrediction,
       matched: result.matched,
       triviaAnswerIndex: trivia,
       scoreEvents: applied,
-      roundPoints: this.sumByPlayer(applied),
-      totals: this.totals(),
+      roundPoints: applied.reduce((s, e) => s + e.points, 0),
+      total: this.sync.score,
+      streak: this.sync.streak,
       commentary: commentaryFor({
         names,
-        correct: [!!result.correctPrediction[ids[0]!], !!result.correctPrediction[ids[1] ?? '']],
         matched: result.matched,
+        streak: result.streak,
         timedOut: [!!answers[ids[0]!]?.timedOut, !!answers[ids[1] ?? '']?.timedOut],
-        doubleLoss: [dl(ids[0]), dl(ids[1])],
+        doubleLoss: applied.some((e) => e.reason === 'DOUBLE_LOSS'),
         special: r.special,
-        requiresPrediction: r.rules.requiresPrediction,
+        category: r.question.category,
+        agreedOn,
         random: this.deps.random,
       }),
-      reasoningGranted,
-      reasoningEligible,
+      hearted,
+      canHeart,
     };
     r.phase = 'revealed';
     r.revealAt = null;
@@ -500,47 +507,34 @@ export class Room {
     this.changed();
   }
 
-  /** Idempotent score application keyed by round + player + reason. */
+  /** Idempotent score application keyed by round + reason (+ receiving player for hearts). */
   private applyScoreEvents(roundId: string, events: ScoreEventPublic[]): ScoreEventPublic[] {
     const fresh = events.filter((e) => {
-      const key = `${roundId}:${e.playerId}:${e.reason}`;
+      const key = `${roundId}:${e.reason}:${e.playerId ?? 'pair'}`;
       if (this.scoreKeys.has(key)) return false;
       this.scoreKeys.add(key);
       return true;
     });
-    const { totals, applied } = applyEvents(this.totals(), fresh);
-    for (const p of this.players) p.score = totals[p.id] ?? p.score;
+    const { total, applied } = applyEvents(this.sync.score, fresh);
+    this.sync.score = total;
     return applied;
   }
 
-  private totals(): Record<string, number> {
-    return Object.fromEntries(this.players.map((p) => [p.id, p.score]));
-  }
-
-  private sumByPlayer(events: ScoreEventPublic[]): Record<string, number> {
-    const out: Record<string, number> = Object.fromEntries(this.players.map((p) => [p.id, 0]));
-    for (const e of events) out[e.playerId] = (out[e.playerId] ?? 0) + e.points;
-    return out;
-  }
-
-  /** The predicted player confirms that the predictor's reasoning was right. */
-  grantReasoning(byId: string, roundId: string, predictorId: string): Result {
+  /** A player hearts their partner's reason this round (+heartBonus to the Sync Score). */
+  heart(byId: string, roundId: string): Result {
     const r = this.round;
     if (!r || r.id !== roundId || r.phase !== 'revealed' || !r.reveal) return { ok: false, error: 'That round is closed.' };
-    if (byId === predictorId) return { ok: false, error: 'You cannot reward yourself.' };
-    if (!this.hasPlayer(byId) || !this.hasPlayer(predictorId)) return { ok: false, error: 'Unknown player.' };
-    const ids = this.players.map((p) => p.id);
-    const target = ids[(ids.indexOf(predictorId) + 1) % ids.length];
-    if (target !== byId) return { ok: false, error: 'Only the person they predicted can confirm it.' };
-    if (r.reveal.reasoningGranted[predictorId]) return { ok: true };
-    if (!r.reveal.reasoningEligible[predictorId]) return { ok: false, error: 'No reasoning bonus available.' };
-    const bonus = reasoningBonusFor(r.rules);
-    if (!bonus) return { ok: false, error: 'No reasoning bonus in this round.' };
-    const applied = this.applyScoreEvents(r.id, [{ ...bonus, playerId: predictorId }]);
+    const partner = this.partnerOf(byId);
+    if (!this.hasPlayer(byId) || !partner) return { ok: false, error: 'Unknown player.' };
+    if (r.reveal.hearted[byId]) return { ok: true };
+    if (!r.reveal.canHeart[byId]) return { ok: false, error: 'There’s no reason to heart this round.' };
+    const applied = this.applyScoreEvents(r.id, [ev(r.rules.heartBonus, 'HEART', partner.id)]);
+    if (applied.length) partner.hearts++;
     r.reveal.scoreEvents = [...r.reveal.scoreEvents, ...applied];
-    r.reveal.roundPoints = this.sumByPlayer(r.reveal.scoreEvents);
-    r.reveal.totals = this.totals();
-    r.reveal.reasoningGranted = { ...r.reveal.reasoningGranted, [predictorId]: true };
+    r.reveal.roundPoints = r.reveal.scoreEvents.reduce((s, e) => s + e.points, 0);
+    r.reveal.total = this.sync.score;
+    r.reveal.hearted = { ...r.reveal.hearted, [byId]: true };
+    r.reveal.canHeart = { ...r.reveal.canHeart, [byId]: false };
     this.deps.persistence.scoreEvents(r.id, applied);
     this.touch();
     this.changed();
@@ -572,13 +566,14 @@ export class Room {
     this.summary = buildSummary({
       matchId: this.matchId ?? '',
       mode: this.settings.mode,
-      players: this.players.map((p) => ({ id: p.id, name: p.name, score: p.score })),
+      players: this.players.map((p) => ({ id: p.id, name: p.name, hearts: p.hearts })),
+      sync: { ...this.sync },
       rounds: this.completed,
       now: this.finishedAt,
     });
     this.round = null;
     this.deps.persistence.roomStatus(this.id, 'FINISHED');
-    this.deps.persistence.matchCompleted({ roomId: this.id, summary: this.summary, finalScores: this.totals() });
+    this.deps.persistence.matchCompleted({ roomId: this.id, summary: this.summary, playerIds: this.players.map((p) => p.id) });
     this.changed();
   }
 
@@ -586,7 +581,7 @@ export class Room {
     if (this.status !== 'finished') return { ok: false, error: 'The match is not finished.' };
     const p = this.player(playerId);
     if (!p) return { ok: false, error: 'You are not in this room.' };
-    if (this.players.length < 2) return { ok: false, error: 'Your opponent has left.' };
+    if (this.players.length < 2) return { ok: false, error: 'Your partner has left.' };
     p.wantsRematch = true;
     this.touch();
     if (this.players.every((x) => x.wantsRematch)) {
@@ -594,10 +589,11 @@ export class Room {
       this.round = null;
       this.matchId = null;
       this.finishedAt = null;
+      this.sync = emptySync();
       for (const x of this.players) {
         x.ready = false;
         x.wantsRematch = false;
-        x.score = 0;
+        x.hearts = 0;
       }
       this.deps.persistence.roomStatus(this.id, 'LOBBY');
       this.notice({ kind: 'success', message: 'Rematch! Ready up when you are.' });
@@ -609,22 +605,15 @@ export class Room {
   // ───────────────────────────── views ─────────────────────────────
 
   /**
-   * Build the view for ONE player. The opponent's private answer values never appear
-   * here until the round is revealed — only a boolean "submitted" flag.
+   * Build the view for ONE player. The partner's answer never appears here until the
+   * round is revealed — only a boolean "submitted" flag.
    */
   snapshotFor(viewerId: string): RoomSnapshot {
     const r = this.round;
     let round: PublicRound | null = null;
     if (r) {
       const own = r.submissions.get(viewerId);
-      const you: OwnSubmission | null = own
-        ? {
-            personalChoice: own.personalChoice,
-            predictedChoice: own.predictedChoice,
-            explanation: own.explanation,
-            doubleDown: own.doubleDown,
-          }
-        : null;
+      const you: OwnSubmission | null = own ? { choice: own.choice, explanation: own.explanation } : null;
       round = {
         id: r.id,
         number: r.number,
@@ -650,7 +639,7 @@ export class Room {
       avatar: p.avatar,
       connected: p.connected,
       ready: p.ready,
-      score: p.score,
+      hearts: p.hearts,
       isHost: p.id === this.hostId,
       wantsRematch: p.wantsRematch,
     }));
@@ -660,6 +649,7 @@ export class Room {
       hostId: this.hostId,
       settings: this.settings,
       players,
+      sync: { ...this.sync },
       round,
       summary: this.summary,
       matchId: this.matchId,

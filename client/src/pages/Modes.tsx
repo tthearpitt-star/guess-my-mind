@@ -20,7 +20,10 @@ export default function Modes() {
                 <NamedIcon name={m.icon} size={22} />
               </span>
               <div>
-                <div className="font-display font-bold leading-tight">{m.name}</div>
+                <div className="font-display font-bold leading-tight">
+                  {m.name}
+                  {m.adult && <span className="ml-1.5 rounded bg-red-500/30 px-1 text-[10px] font-black text-red-200">18+</span>}
+                </div>
                 <div className="text-xs text-muted">{m.tagline}</div>
               </div>
             </div>

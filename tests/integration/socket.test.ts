@@ -56,13 +56,13 @@ async function waitFor<T>(fn: () => T | undefined | null | false, timeout = 8000
 
 const last = (c: Client) => c.states[c.states.length - 1];
 
-describe('two-player match over Socket.IO', () => {
+describe('two-player Soul Sync match over Socket.IO', () => {
   it('runs create → join → ready → start → private answers → simultaneous reveal', async () => {
     const a = await client('Alice');
     const b = await client('Bob');
 
     const created = await ask<{ code: string }>(a, 'room:create', {
-      settings: { mode: 'classic', rounds: 5, categories: ['everyday'], specialRounds: false, timerSeconds: 60, explanation: 'optional' },
+      settings: { mode: 'classic', rounds: 5, categories: ['everyday'], specialRounds: false, timerSeconds: 60, explanation: 'optional', spicy: false },
     });
     expect(created.ok).toBe(true);
     const code = created.data!.code;
@@ -83,13 +83,11 @@ describe('two-player match over Socket.IO', () => {
     expect(ra.id).toBe(rb.id);
 
     // Clients cannot smuggle scores or extra fields.
-    const smuggle = await ask(a, 'round:submit', {
-      roundId: ra.id, questionId: ra.question.id, personalChoice: 0, predictedChoice: 1, explanation: '', doubleDown: false, score: 999,
-    });
+    const smuggle = await ask(a, 'round:submit', { roundId: ra.id, questionId: ra.question.id, choice: 0, explanation: '', score: 999 });
     expect(smuggle.ok).toBe(false);
 
     const secret = 'ULTRA-SECRET-REASON';
-    const submitA = { roundId: ra.id, questionId: ra.question.id, personalChoice: 2, predictedChoice: 1, explanation: secret, doubleDown: false };
+    const submitA = { roundId: ra.id, questionId: ra.question.id, choice: 2, explanation: secret };
     expect((await ask(a, 'round:submit', submitA)).ok).toBe(true);
     const dup = await ask<{ duplicate: boolean }>(a, 'round:submit', submitA);
     expect(dup.ok && dup.data?.duplicate).toBe(true);
@@ -100,7 +98,7 @@ describe('two-player match over Socket.IO', () => {
     expect(last(b)!.round!.you).toBeNull();
 
     expect(
-      (await ask(b, 'round:submit', { roundId: rb.id, questionId: rb.question.id, personalChoice: 1, predictedChoice: 0, explanation: '', doubleDown: false })).ok,
+      (await ask(b, 'round:submit', { roundId: rb.id, questionId: rb.question.id, choice: 2, explanation: '' })).ok,
     ).toBe(true);
 
     const lockedA = await waitFor(() => (last(a)?.round?.phase === 'locked' ? last(a)!.round : null));
@@ -112,9 +110,12 @@ describe('two-player match over Socket.IO', () => {
     const revB = await waitFor(() => last(b)?.round?.reveal);
     expect(revA).toEqual(revB);
     expect(revB.answers[a.playerId!]!.explanation).toBe(secret);
-    expect(revA.correctPrediction[a.playerId!]).toBe(true); // Bob chose 1, Alice predicted 1
-    expect(revA.correctPrediction[b.playerId!]).toBe(false);
-    expect(last(a)!.players.find((p) => p.id === a.playerId)!.score).toBe(13);
+    expect(revA.matched).toBe(true); // both picked answer 2
+    expect(last(a)!.sync.score).toBe(10);
+
+    // Bob hearts Alice's reason: +3 to the shared score.
+    expect((await ask(b, 'round:heart', { roundId: rb.id })).ok).toBe(true);
+    await waitFor(() => last(a)?.sync.score === 13);
 
     // Both move on to round 2.
     await ask(a, 'round:next', { roundId: ra.id });
@@ -140,6 +141,10 @@ describe('two-player match over Socket.IO', () => {
     expect((await ask(c, 'game:start')).ok).toBe(false);
     expect((await ask(c, 'room:join', { code: '!!' })).ok).toBe(false);
     expect((await ask(c, 'room:create', { settings: { mode: 'nope' } })).ok).toBe(false);
+    const spicyNoConsent = await ask(c, 'room:create', {
+      settings: { mode: 'spicy', rounds: 10, categories: ['spicy'], specialRounds: false, timerSeconds: 30, explanation: 'optional', spicy: false },
+    });
+    expect(spicyNoConsent.ok).toBe(false);
     c.socket.disconnect();
   });
 });

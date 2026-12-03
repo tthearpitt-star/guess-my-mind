@@ -10,310 +10,289 @@ import type {
 
 const BASE_RULES: RoundRules = {
   timerSeconds: 45,
-  requiresPrediction: true,
-  perspective: 'self',
-  predictionPoints: 10,
-  reasoningBonus: 5,
-  surpriseBonus: 3,
-  matchReward: 0,
+  matchPoints: 10,
+  streakBonus: 2,
+  streakCap: 10,
   speedBonusMax: 0,
-  memoryBonus: 0,
+  heartBonus: 3,
   doubleOrNothing: false,
   doubleLoss: 5,
   explanation: 'optional',
-  triviaPoints: 5,
+  triviaBonus: 5,
 };
 
 const ALL_SPECIALS: SpecialRoundId[] = [
-  'impossible', 'memory', 'reverse', 'perfect_match', 'chaos', 'double_or_nothing', 'mystery', 'final_battle',
+  'heart_to_heart', 'double_or_nothing', 'speed_sync', 'impossible', 'memory', 'chaos', 'mystery', 'final_battle',
 ];
 
-const BALANCED: CategoryId[] = [
-  'everyday', 'funny', 'food', 'personality', 'travel', 'entertainment', 'future', 'friendship',
-  'money', 'animals', 'random', 'school', 'quiz', 'darkfantasy', 'survival',
-];
-
-const PREDICTION_RULES = [
-  'Pick your own answer privately, then predict theirs.',
-  'Correct prediction: +10. Your reasoning confirmed by them: +5.',
-  'Read them while staying unreadable yourself: +3 Mind Shield bonus.',
-  'Different tastes never cost points — only predictions score.',
+const CORE_RULES = [
+  'You each pick ONE answer — whatever is true for you.',
+  'Same answer = +10 to your shared Sync Score.',
+  'Match in a row for streak bonuses (+2, +4, +6…).',
+  'Love their reason? Heart it for +3.',
 ];
 
 export const GAME_MODES: ModeConfig[] = [
   {
     id: 'classic',
-    name: 'Classic Mind Reading',
-    tagline: 'The full experience.',
-    description: 'Twenty rounds across a balanced mix of categories with special rounds sprinkled in.',
-    icon: 'Brain',
-    accent: '#9333EA',
-    defaultRounds: 20,
+    name: 'Classic Sync',
+    tagline: 'The full Soul Sync experience.',
+    description: 'A bit of everything — romance, chaos, food, futures and “who’s more likely”, with special rounds sprinkled in.',
+    icon: 'Sparkles',
+    accent: '#C084FC',
+    defaultRounds: 15,
     roundOptions: [10, 15, 20, 25],
-    defaultCategories: BALANCED,
+    defaultCategories: ['romance', 'whos', 'everyday', 'funny', 'food', 'personality', 'travel', 'entertainment', 'music', 'future', 'adulting', 'animals', 'random'],
     difficulties: [1, 2, 3],
     rules: { ...BASE_RULES },
     specialRounds: ALL_SPECIALS,
     specialEvery: 4,
-    rulesText: PREDICTION_RULES,
+    rulesText: CORE_RULES,
   },
   {
-    id: 'perfect_match',
-    name: 'Perfect Match',
-    tagline: 'Same brain, same answer.',
-    description: 'No predictions — just pick the answer you think you BOTH will pick. Match to score together.',
-    icon: 'Link2',
-    accent: '#F472B6',
-    defaultRounds: 12,
-    roundOptions: [8, 12, 16, 20],
-    defaultCategories: ['everyday', 'food', 'travel', 'personality', 'entertainment', 'animals', 'random', 'funny'],
+    id: 'romance',
+    name: 'Romance',
+    tagline: 'Butterflies included.',
+    description: 'Dates, love languages, sweet gestures and relationship “who’s more likely”. Made for couples and crushes.',
+    icon: 'Heart',
+    accent: '#FB7185',
+    defaultRounds: 15,
+    roundOptions: [10, 15, 20, 25],
+    defaultCategories: ['romance', 'whos', 'deep', 'memories', 'future'],
     difficulties: [1, 2, 3],
-    rules: { ...BASE_RULES, requiresPrediction: false, reasoningBonus: 0, surpriseBonus: 0, matchReward: 15, timerSeconds: 30 },
-    specialRounds: ['mystery', 'chaos', 'final_battle'],
+    rules: { ...BASE_RULES, heartBonus: 5 },
+    specialRounds: ['heart_to_heart', 'double_or_nothing', 'memory', 'final_battle'],
+    specialEvery: 3,
+    rulesText: [...CORE_RULES.slice(0, 3), 'Hearts are worth +5 in Romance mode.'],
+  },
+  {
+    id: 'spicy',
+    name: 'Spicy 18+',
+    tagline: 'Turn up the heat. 🌶️',
+    description: 'Flirty, cheeky, adult questions for couples who can handle the truth. Adults only — the host confirms everyone is 18+.',
+    icon: 'Flame',
+    accent: '#EF4444',
+    adult: true,
+    defaultRounds: 15,
+    roundOptions: [10, 15, 20, 25],
+    defaultCategories: ['spicy', 'romance', 'whos', 'awkward'],
+    difficulties: [1, 2, 3],
+    rules: { ...BASE_RULES, timerSeconds: 30, heartBonus: 4 },
+    specialRounds: ['double_or_nothing', 'heart_to_heart', 'speed_sync', 'final_battle'],
+    specialEvery: 3,
+    rulesText: [...CORE_RULES.slice(0, 3), 'Adults only. No judgement, just honesty.'],
+  },
+  {
+    id: 'deep_talk',
+    name: 'Deep Talk',
+    tagline: 'Slow down. Open up.',
+    description: 'Big questions about love, values, fears and dreams. Explanations required — the reasons are the best part.',
+    icon: 'MessageCircleHeart',
+    accent: '#A78BFA',
+    defaultRounds: 10,
+    roundOptions: [6, 10, 14],
+    defaultCategories: ['deep', 'romance', 'future', 'personality'],
+    difficulties: [1, 2, 3],
+    rules: { ...BASE_RULES, timerSeconds: 90, explanation: 'required', heartBonus: 5 },
+    fixedExplanation: 'required',
+    specialRounds: ['heart_to_heart', 'final_battle'],
     specialEvery: 4,
-    rulesText: [
-      'Each player picks one answer privately.',
-      'If your answers match, you BOTH get +15.',
-      'Final battle doubles the match reward.',
-    ],
+    rulesText: ['Pick one answer and explain why.', 'Same answer = +10.', 'Heart each other’s reasons for +5.'],
   },
   {
     id: 'chaos',
     name: 'Chaos Mode',
     tagline: 'Logic has left the building.',
-    description: 'Ridiculous imaginary scenarios with even more ridiculous answer choices.',
+    description: 'Ridiculous imaginary scenarios and even more ridiculous answers. Matching here is pure telepathy.',
     icon: 'Tornado',
-    accent: '#F472B6',
+    accent: '#E879F9',
     defaultRounds: 12,
     roundOptions: [8, 12, 16, 20],
-    defaultCategories: ['funny', 'random', 'darkfantasy', 'survival', 'entertainment'],
+    defaultCategories: ['funny', 'random', 'darkfantasy', 'survival', 'adulting'],
     difficulties: [1, 2, 3],
-    rules: { ...BASE_RULES, surpriseBonus: 5, timerSeconds: 30 },
+    rules: { ...BASE_RULES, timerSeconds: 30 },
     specialRounds: ['chaos', 'double_or_nothing', 'mystery', 'final_battle'],
     specialEvery: 3,
-    rulesText: [...PREDICTION_RULES.slice(0, 2), 'Mind Shield bonus is boosted to +5 — chaos rewards the unreadable.'],
+    rulesText: CORE_RULES,
   },
   {
     id: 'memory',
-    name: 'Memory Test',
+    name: 'Memory Lane',
     tagline: 'Do you remember it the same way?',
-    description: 'Questions about your shared experiences, conversations and memories. Explanations required.',
+    description: 'Questions about your shared history. Explain the memory — and heart the ones you remember too.',
     icon: 'Camera',
     accent: '#FDE68A',
     defaultRounds: 10,
     roundOptions: [6, 10, 14],
-    defaultCategories: ['memories', 'friendship', 'family'],
+    defaultCategories: ['memories', 'whos', 'romance'],
     difficulties: [1, 2, 3],
-    rules: { ...BASE_RULES, explanation: 'required', reasoningBonus: 0, memoryBonus: 8, timerSeconds: 60 },
+    rules: { ...BASE_RULES, timerSeconds: 60, explanation: 'required', heartBonus: 5 },
     fixedExplanation: 'required',
-    specialRounds: ['reverse', 'final_battle'],
-    specialEvery: 5,
-    rulesText: [
-      'Predict their answer and explain the memory behind it.',
-      'Correct prediction: +10.',
-      'If they confirm you remembered it right: +8 Memory Bonus.',
-    ],
-  },
-  {
-    id: 'reverse',
-    name: 'Reverse Round',
-    tagline: 'Become your opponent.',
-    description: 'Answer AS the other person first, then give your own real answer. Predictions are worth more.',
-    icon: 'Repeat',
-    accent: '#38BDF8',
-    defaultRounds: 12,
-    roundOptions: [8, 12, 16, 20],
-    defaultCategories: BALANCED,
-    difficulties: [1, 2, 3],
-    rules: { ...BASE_RULES, perspective: 'reverse', predictionPoints: 15 },
-    specialRounds: ['double_or_nothing', 'mystery', 'final_battle'],
+    specialRounds: ['heart_to_heart', 'final_battle'],
     specialEvery: 4,
-    rulesText: [
-      'Step 1: answer as if you were them.',
-      'Step 2: give your own honest answer.',
-      'Getting them right is worth +15.',
-    ],
-  },
-  {
-    id: 'impossible',
-    name: 'Impossible Prediction',
-    tagline: 'Good luck. Seriously.',
-    description: 'Only the hardest, weirdest questions. Every correct read is worth 15.',
-    icon: 'Sparkles',
-    accent: '#A78BFA',
-    defaultRounds: 10,
-    roundOptions: [6, 10, 14, 18],
-    defaultCategories: [
-      'everyday', 'funny', 'food', 'personality', 'travel', 'entertainment', 'future', 'friendship', 'money', 'animals',
-      'random', 'school', 'quiz', 'darkfantasy', 'survival', 'awkward',
-    ],
-    difficulties: [3],
-    rules: { ...BASE_RULES, predictionPoints: 15 },
-    specialRounds: ['double_or_nothing', 'final_battle'],
-    specialEvery: 4,
-    rulesText: ['Hard questions only.', 'Correct prediction: +15.', 'Mind Shield bonus still applies.'],
+    rulesText: ['Answer about your shared memories.', 'Same answer = +10.', 'Heart a reason you remember too: +5.'],
   },
   {
     id: 'speed',
-    name: 'Speed Round',
+    name: 'Speed Sync',
     tagline: 'Ten seconds. No overthinking.',
-    description: 'A 10-second clock and a speed bonus for fast correct predictions.',
+    description: 'A 10-second clock. Gut instinct only — and a speed bonus when you match fast.',
     icon: 'Zap',
     accent: '#FBBF24',
     defaultRounds: 15,
     roundOptions: [10, 15, 20, 25],
-    defaultCategories: ['everyday', 'food', 'personality', 'travel', 'animals', 'entertainment', 'money'],
+    defaultCategories: ['everyday', 'food', 'personality', 'travel', 'animals', 'entertainment', 'music', 'romance', 'whos'],
     difficulties: [1, 2],
-    rules: { ...BASE_RULES, timerSeconds: 10, explanation: 'off', reasoningBonus: 0, speedBonusMax: 5 },
+    rules: { ...BASE_RULES, timerSeconds: 10, explanation: 'off', speedBonusMax: 5, heartBonus: 0 },
     fixedTimer: 10,
     fixedExplanation: 'off',
     specialRounds: ['double_or_nothing', 'final_battle'],
     specialEvery: 5,
-    rulesText: ['10 seconds per round.', 'Correct prediction: +10.', 'Speed bonus: up to +5 for locking in fast.'],
+    rulesText: ['10 seconds per round.', 'Same answer = +10.', 'Speed bonus: up to +5 when you both lock in fast.'],
   },
   {
     id: 'friendship',
-    name: 'Friendship Mode',
+    name: 'Bestie Mode',
     tagline: 'Besties under pressure.',
-    description: 'Friendship, habits, trust, memories and funny situations.',
+    description: 'Friendship, habits, inside jokes, adulting fails and “who’s more likely”.',
     icon: 'Users',
     accent: '#34D399',
     defaultRounds: 15,
     roundOptions: [10, 15, 20],
-    defaultCategories: ['friendship', 'funny', 'everyday', 'school', 'survival', 'awkward', 'memories'],
+    defaultCategories: ['friendship', 'whos', 'funny', 'everyday', 'school', 'awkward', 'adulting', 'memories', 'music'],
     difficulties: [1, 2, 3],
     rules: { ...BASE_RULES },
-    specialRounds: ['memory', 'perfect_match', 'chaos', 'double_or_nothing', 'final_battle'],
+    specialRounds: ['memory', 'chaos', 'double_or_nothing', 'speed_sync', 'final_battle'],
     specialEvery: 4,
-    rulesText: PREDICTION_RULES,
-  },
-  {
-    id: 'couple',
-    name: 'Couple Mode',
-    tagline: 'Sweet, thoughtful, a little competitive.',
-    description: 'Romantic, wholesome, relationship-themed questions.',
-    icon: 'Heart',
-    accent: '#FB7185',
-    defaultRounds: 15,
-    roundOptions: [10, 15, 20],
-    defaultCategories: ['romance', 'personality', 'future', 'food', 'travel', 'memories'],
-    difficulties: [1, 2, 3],
-    rules: { ...BASE_RULES },
-    specialRounds: ['memory', 'perfect_match', 'reverse', 'final_battle'],
-    specialEvery: 4,
-    rulesText: PREDICTION_RULES,
-  },
-  {
-    id: 'future',
-    name: 'Future Mode',
-    tagline: 'Where are you two heading?',
-    description: 'Dreams, ambitions, travel, careers and future lifestyle.',
-    icon: 'Rocket',
-    accent: '#A78BFA',
-    defaultRounds: 12,
-    roundOptions: [8, 12, 16],
-    defaultCategories: ['future', 'travel', 'money', 'personality'],
-    difficulties: [1, 2, 3],
-    rules: { ...BASE_RULES },
-    specialRounds: ['impossible', 'reverse', 'mystery', 'final_battle'],
-    specialEvery: 4,
-    rulesText: PREDICTION_RULES,
+    rulesText: CORE_RULES,
   },
   {
     id: 'family',
     name: 'Family Mode',
     tagline: 'Traditions, chaos and that one uncle.',
-    description: 'Family traditions, funny relatives, celebrations and childhood memories.',
+    description: 'Family-friendly questions about traditions, food, celebrations and childhood memories.',
     icon: 'Home',
     accent: '#FBBF24',
     defaultRounds: 12,
     roundOptions: [8, 12, 16],
-    defaultCategories: ['family', 'food', 'everyday', 'memories', 'funny'],
+    defaultCategories: ['family', 'food', 'everyday', 'memories', 'funny', 'animals'],
     difficulties: [1, 2],
     rules: { ...BASE_RULES },
-    specialRounds: ['memory', 'perfect_match', 'final_battle'],
+    specialRounds: ['memory', 'speed_sync', 'final_battle'],
     specialEvery: 4,
-    rulesText: PREDICTION_RULES,
+    rulesText: CORE_RULES,
+  },
+  {
+    id: 'future',
+    name: 'Future Together',
+    tagline: 'Where are you two heading?',
+    description: 'Dream homes, travel, money, careers and the life you might build together.',
+    icon: 'Rocket',
+    accent: '#818CF8',
+    defaultRounds: 12,
+    roundOptions: [8, 12, 16],
+    defaultCategories: ['future', 'travel', 'money', 'deep', 'romance'],
+    difficulties: [1, 2, 3],
+    rules: { ...BASE_RULES },
+    specialRounds: ['heart_to_heart', 'impossible', 'mystery', 'final_battle'],
+    specialEvery: 4,
+    rulesText: CORE_RULES,
+  },
+  {
+    id: 'impossible',
+    name: 'Impossible Sync',
+    tagline: 'Good luck. Seriously.',
+    description: 'Only the hardest, weirdest questions. Every match is worth 15.',
+    icon: 'Brain',
+    accent: '#38BDF8',
+    defaultRounds: 10,
+    roundOptions: [6, 10, 14, 18],
+    defaultCategories: [
+      'romance', 'whos', 'deep', 'everyday', 'funny', 'food', 'personality', 'travel', 'entertainment', 'future',
+      'friendship', 'money', 'animals', 'random', 'school', 'quiz', 'darkfantasy', 'survival', 'awkward',
+    ],
+    difficulties: [3],
+    rules: { ...BASE_RULES, matchPoints: 15 },
+    specialRounds: ['double_or_nothing', 'final_battle'],
+    specialEvery: 4,
+    rulesText: ['Hard questions only.', 'Same answer = +15.', 'Streak bonuses still apply.'],
   },
   {
     id: 'random_chaos',
     name: 'Random Chaos',
     tagline: 'Anything. Can. Happen.',
-    description: 'Every category, a special round every other turn, totally unpredictable.',
+    description: 'Every category in the box and a special round every other turn.',
     icon: 'Dices',
-    accent: '#E879F9',
+    accent: '#F472B6',
     defaultRounds: 14,
     roundOptions: [10, 14, 20],
     defaultCategories: [
-      'everyday', 'funny', 'food', 'family', 'friendship', 'future', 'school', 'personality', 'travel', 'entertainment',
-      'darkfantasy', 'survival', 'money', 'animals', 'quiz', 'random', 'awkward',
+      'romance', 'whos', 'deep', 'adulting', 'everyday', 'funny', 'food', 'family', 'friendship', 'future', 'school',
+      'personality', 'travel', 'entertainment', 'music', 'darkfantasy', 'survival', 'money', 'animals', 'quiz', 'random', 'awkward',
     ],
     difficulties: [1, 2, 3],
-    rules: { ...BASE_RULES, surpriseBonus: 4, timerSeconds: 30 },
-    specialRounds: ['impossible', 'reverse', 'perfect_match', 'chaos', 'double_or_nothing', 'mystery', 'final_battle'],
+    rules: { ...BASE_RULES, timerSeconds: 30 },
+    specialRounds: ['heart_to_heart', 'double_or_nothing', 'speed_sync', 'impossible', 'chaos', 'mystery', 'final_battle'],
     specialEvery: 2,
-    rulesText: [...PREDICTION_RULES.slice(0, 2), 'Special rounds every other turn. Brace yourself.'],
+    rulesText: [...CORE_RULES.slice(0, 2), 'Special rounds every other turn. Brace yourselves.'],
   },
 ];
 
 export const SPECIAL_ROUNDS: SpecialRoundConfig[] = [
   {
+    id: 'heart_to_heart',
+    name: 'Heart to Heart',
+    description: 'A deep or romantic question. Tell each other why.',
+    rulesText: 'Explanation required. Hearts are worth double.',
+    icon: 'Heart',
+  },
+  {
+    id: 'double_or_nothing',
+    name: 'Double or Nothing',
+    description: 'Feeling in sync? Prove it.',
+    rulesText: 'Match = double points. Miss = −5 from your Sync Score (never below 0).',
+    icon: 'Coins',
+  },
+  {
+    id: 'speed_sync',
+    name: 'Speed Sync',
+    description: 'Eight seconds. Trust your gut.',
+    rulesText: '8-second timer. Match fast for up to +5 bonus.',
+    icon: 'Zap',
+  },
+  {
     id: 'impossible',
-    name: 'The Impossible Prediction',
-    description: 'A hard, unusual scenario. Nobody saw this one coming.',
-    rulesText: 'Correct prediction worth +15.',
-    icon: 'Sparkles',
-    difficulties: [3],
+    name: 'The Impossible One',
+    description: 'A hard, unusual question. Matching this is pure telepathy.',
+    rulesText: 'Match = +15.',
+    icon: 'Brain',
   },
   {
     id: 'memory',
-    name: 'The Memory Test',
+    name: 'Memory Lane',
     description: 'A question about something you two shared.',
-    rulesText: 'Explain the memory. If they confirm it: +8.',
+    rulesText: 'Explanation required. Hearts are worth double.',
     icon: 'Camera',
-    categoryPool: ['memories'],
-  },
-  {
-    id: 'reverse',
-    name: 'The Reverse Round',
-    description: 'Answer as your opponent first, then as yourself.',
-    rulesText: 'Correct prediction worth +15.',
-    icon: 'Repeat',
-  },
-  {
-    id: 'perfect_match',
-    name: 'The Perfect Match',
-    description: 'Bonus if you both independently pick the same answer.',
-    rulesText: 'Matching personal answers: +12 each.',
-    icon: 'Link2',
   },
   {
     id: 'chaos',
     name: 'The Chaos Round',
     description: 'A ridiculous fictional situation.',
-    rulesText: 'Mind Shield bonus boosted to +6.',
+    rulesText: 'Match = +12.',
     icon: 'Tornado',
-    categoryPool: ['funny', 'random'],
-  },
-  {
-    id: 'double_or_nothing',
-    name: 'Double or Nothing',
-    description: 'Feeling confident? Double down on your prediction.',
-    rulesText: 'Opt in: correct = double points, wrong = −5. Totals never drop below 0.',
-    icon: 'Coins',
   },
   {
     id: 'mystery',
     name: 'The Mystery Card',
     description: 'A surprise category from outside your selection.',
-    rulesText: 'Correct prediction worth +15.',
-    icon: 'HelpCircle',
+    rulesText: 'Match = +15.',
+    icon: 'CircleHelp',
   },
   {
     id: 'final_battle',
-    name: 'The Final Mind Battle',
-    description: 'The last round. Everything on the line.',
-    rulesText: 'Correct prediction worth +25. Reasoning bonus +10.',
+    name: 'The Final Sync',
+    description: 'The last question. Everything on the line.',
+    rulesText: 'Match = triple points (+30).',
     icon: 'Trophy',
   },
 ];
@@ -321,6 +300,20 @@ export const SPECIAL_ROUNDS: SpecialRoundConfig[] = [
 export const modeById = (id: GameModeId): ModeConfig => GAME_MODES.find((m) => m.id === id) ?? GAME_MODES[0]!;
 export const specialById = (id: SpecialRoundId): SpecialRoundConfig =>
   SPECIAL_ROUNDS.find((s) => s.id === id) ?? SPECIAL_ROUNDS[0]!;
+
+/** Categories a round may draw from for a special round (null = the room's own selection). */
+export function specialCategories(special: SpecialRoundId | null): CategoryId[] | null {
+  switch (special) {
+    case 'heart_to_heart':
+      return ['deep', 'romance'];
+    case 'memory':
+      return ['memories'];
+    case 'chaos':
+      return ['funny', 'random'];
+    default:
+      return null;
+  }
+}
 
 /** Resolve the rules for one round from the mode, the host's settings and an optional special round. */
 export function resolveRules(settings: RoomSettings, special: SpecialRoundId | null): RoundRules {
@@ -331,42 +324,32 @@ export function resolveRules(settings: RoomSettings, special: SpecialRoundId | n
     explanation: mode.fixedExplanation ?? settings.explanation,
   };
   switch (special) {
-    case 'impossible':
-      rules.predictionPoints = Math.max(rules.predictionPoints, 15);
-      break;
+    case 'heart_to_heart':
     case 'memory':
       rules.explanation = 'required';
-      rules.memoryBonus = 8;
-      rules.reasoningBonus = 0;
-      break;
-    case 'reverse':
-      rules.perspective = 'reverse';
-      rules.predictionPoints = Math.max(rules.predictionPoints, 15);
-      break;
-    case 'perfect_match':
-      rules.matchReward = Math.max(rules.matchReward, 12);
-      break;
-    case 'chaos':
-      rules.surpriseBonus = 6;
+      rules.heartBonus = Math.max(rules.heartBonus, 3) * 2;
+      if (rules.timerSeconds > 0) rules.timerSeconds = Math.max(rules.timerSeconds, 60);
       break;
     case 'double_or_nothing':
-      rules.doubleOrNothing = rules.requiresPrediction;
+      rules.doubleOrNothing = true;
       break;
+    case 'speed_sync':
+      rules.timerSeconds = 8;
+      rules.speedBonusMax = 5;
+      rules.explanation = 'off';
+      break;
+    case 'impossible':
     case 'mystery':
-      rules.predictionPoints = Math.max(rules.predictionPoints, 15);
+      rules.matchPoints = Math.max(rules.matchPoints, 15);
+      break;
+    case 'chaos':
+      rules.matchPoints = Math.max(rules.matchPoints, 12);
       break;
     case 'final_battle':
-      rules.predictionPoints = 25;
-      if (rules.reasoningBonus > 0) rules.reasoningBonus = 10;
-      if (rules.memoryBonus > 0) rules.memoryBonus = 12;
-      if (rules.matchReward > 0) rules.matchReward *= 2;
+      rules.matchPoints *= 3;
       break;
     default:
       break;
-  }
-  if (!rules.requiresPrediction) {
-    rules.perspective = 'self';
-    rules.doubleOrNothing = false;
   }
   return rules;
 }
@@ -375,10 +358,7 @@ export function resolveRules(settings: RoomSettings, special: SpecialRoundId | n
  * Decide which rounds are special. Deterministic for a given random source so the
  * server can pre-plan the match. Returns an array indexed by round number - 1.
  */
-export function planSpecialRounds(
-  settings: RoomSettings,
-  random: () => number,
-): (SpecialRoundId | null)[] {
+export function planSpecialRounds(settings: RoomSettings, random: () => number): (SpecialRoundId | null)[] {
   const mode = modeById(settings.mode);
   const plan: (SpecialRoundId | null)[] = Array.from({ length: settings.rounds }, () => null);
   if (!settings.specialRounds || mode.specialEvery <= 0 || mode.specialRounds.length === 0) return plan;
@@ -387,7 +367,8 @@ export function planSpecialRounds(
   for (let n = 1; n < settings.rounds; n++) {
     if (n % mode.specialEvery !== 0 || usable.length === 0) continue;
     const options = usable.filter((s) => s !== last);
-    const pick = (options.length ? options : usable)[Math.floor(random() * (options.length || usable.length))]!;
+    const pool = options.length ? options : usable;
+    const pick = pool[Math.floor(random() * pool.length)]!;
     plan[n - 1] = pick;
     last = pick;
   }
@@ -395,4 +376,15 @@ export function planSpecialRounds(
     plan[settings.rounds - 1] = 'final_battle';
   }
   return plan;
+}
+
+/** How in-sync a pair is, as a playful verdict. */
+export function verdictFor(compatibility: number, answered: number): { title: string; emoji: string; line: string } {
+  if (answered === 0) return { title: 'Mystery Pair', emoji: '❔', line: 'You didn’t answer enough to tell. Play again!' };
+  if (compatibility >= 90) return { title: 'Soulmates', emoji: '💞', line: 'Same heart, two bodies. Honestly a little suspicious.' };
+  if (compatibility >= 75) return { title: 'Twin Flames', emoji: '🔥', line: 'You finish each other’s… answers.' };
+  if (compatibility >= 60) return { title: 'Perfect Pair', emoji: '💜', line: 'Seriously in sync — with just enough surprises.' };
+  if (compatibility >= 45) return { title: 'Sweet Chaos', emoji: '🌪️', line: 'Half telepathy, half beautiful confusion.' };
+  if (compatibility >= 30) return { title: 'Opposites Attract', emoji: '🧲', line: 'Different answers, same energy. It works.' };
+  return { title: 'Beautiful Strangers', emoji: '👀', line: 'Plot twist: you’re still getting to know each other.' };
 }
