@@ -1,0 +1,8 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["node"]
+  },
+  "include": ["src", "../shared", "../prisma/seed.ts", "../scripts/*.ts", "../tests/unit", "../tests/integration"]
+}

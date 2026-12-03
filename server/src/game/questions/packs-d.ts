@@ -1,0 +1,82 @@
+import type { CategoryPack, TriviaItem } from './types.ts';
+
+export const quiz: CategoryPack = {
+  category: 'quiz',
+  prefix: 'QZK',
+  easy: [
+    'Which planet would I visit? | Mars | Saturn | Jupiter | Venus',
+    'Which historical era would I explore? | Ancient Egypt | Medieval times | The Renaissance | The 1980s',
+    'Which scientific discovery would I want to witness? | Gravity | Electricity | DNA | The Moon landing',
+    'Which famous invention would I want to fully understand? | The internet | The aeroplane | The smartphone | The printing press',
+    'Which country has my dream landscape? | Iceland | New Zealand | Switzerland | India',
+    'Which topic would I win a quiz on? | Movies | Science | History | Food',
+    'Which natural spectacle would I travel to see? | The Grand Canyon | The aurora | The Amazon rainforest | The Himalayas',
+    'Which famous scientist would I have lunch with? | Albert Einstein | Marie Curie | Isaac Newton | Nikola Tesla',
+    'What would I study in space? | Black holes | Alien life | Stars | Space food',
+    'Which ancient civilisation fascinates me most? | Indus Valley | Ancient Egypt | Ancient Greece | The Maya',
+  ],
+  medium: [
+    'Which museum would I spend a whole day in? | Science | Art | History | Natural history',
+    'Which language would I learn instantly? | Japanese | French | Spanish | Korean',
+    'What would I invent? | A teleporter | A time machine | A robot chef | An instant room-cleaner',
+    'Which historical figure would I interview? | A great ruler | A famous explorer | A scientist | An artist',
+    'Which ocean mystery would I solve? | Atlantis | Deep-sea creatures | Lost shipwrecks | The Bermuda Triangle',
+    'Which element would be my superpower? | Fire | Water | Earth | Air',
+    'Which documentary topic would I binge? | Space | Animals | Unsolved mysteries | Food',
+    'Which future discovery excites me most? | Cures for diseases | Life on other planets | Time travel | Clean energy',
+    'What kind of quiz contestant would I be? | Fastest on the buzzer | Careful thinker | Lucky guesser | Nervous wreck',
+    'Which brain skill is my strongest? | Memory | Logic | Creativity | Sense of direction',
+    'Which old-school technology would I bring back? | Cassette tapes | Instant cameras | Landline phones | Typewriters',
+  ],
+  hard: [
+    'If I could master one science, which would it be? | Physics | Biology | Chemistry | Psychology',
+    'Which moment in history would I want to change? | The burning of the Library of Alexandria | The sinking of the Titanic | The dinosaur extinction | Something from my own life',
+    'What would I put in a time capsule? | My phone | A letter | Photos | Snacks',
+    'Which big mystery would I want answered? | How the universe began | What consciousness is | What’s inside a black hole | Whether we’re alone in the universe',
+    'Which ancient wonder would I rebuild? | The Hanging Gardens | The Colossus of Rhodes | The Lighthouse of Alexandria | The Temple of Artemis',
+    'Which genius trait would I want? | Photographic memory | Speed reading | Perfect pitch | Lightning-fast mental maths',
+    'Which world record would I try to break? | Longest nap | Fastest puzzle solve | Biggest pizza ever made | Most dominoes toppled',
+  ],
+};
+
+/**
+ * Real trivia. The correct answer is stored separately from the distractors and placed
+ * at a deterministic pseudo-random position when the bank loads, so the answer key never
+ * travels to clients and answer positions are not guessable.
+ */
+export const trivia: TriviaItem[] = [
+  { q: 'Trivia: Which planet is known as the Red Planet?', correct: 'Mars', wrong: ['Venus', 'Jupiter', 'Mercury'], difficulty: 1 },
+  { q: 'Trivia: What is the largest ocean on Earth?', correct: 'Pacific', wrong: ['Atlantic', 'Indian', 'Arctic'], difficulty: 1 },
+  { q: 'Trivia: How many continents are there?', correct: '7', wrong: ['5', '6', '8'], difficulty: 1 },
+  { q: 'Trivia: Which gas do plants absorb from the air?', correct: 'Carbon dioxide', wrong: ['Oxygen', 'Nitrogen', 'Helium'], difficulty: 1 },
+  { q: 'Trivia: What is the hardest natural substance?', correct: 'Diamond', wrong: ['Gold', 'Iron', 'Quartz'], difficulty: 1 },
+  { q: 'Trivia: Which is the smallest planet in our solar system?', correct: 'Mercury', wrong: ['Mars', 'Venus', 'Earth'], difficulty: 2 },
+  { q: 'Trivia: At sea level, water boils at how many degrees Celsius?', correct: '100', wrong: ['90', '110', '120'], difficulty: 1 },
+  { q: 'Trivia: Who painted the Mona Lisa?', correct: 'Leonardo da Vinci', wrong: ['Michelangelo', 'Raphael', 'Vincent van Gogh'], difficulty: 1 },
+  { q: 'Trivia: What is the largest mammal?', correct: 'Blue whale', wrong: ['African elephant', 'Giraffe', 'Hippopotamus'], difficulty: 1 },
+  { q: 'Trivia: What is the capital of Japan?', correct: 'Tokyo', wrong: ['Kyoto', 'Osaka', 'Hiroshima'], difficulty: 1 },
+  { q: 'Trivia: How many bones are in the adult human body?', correct: '206', wrong: ['186', '226', '256'], difficulty: 2 },
+  { q: 'Trivia: Which element has the chemical symbol O?', correct: 'Oxygen', wrong: ['Gold', 'Osmium', 'Iron'], difficulty: 1 },
+  { q: 'Trivia: What is the fastest land animal?', correct: 'Cheetah', wrong: ['Lion', 'Horse', 'Greyhound'], difficulty: 1 },
+  { q: 'Trivia: In which country are the Pyramids of Giza?', correct: 'Egypt', wrong: ['Mexico', 'Peru', 'Iraq'], difficulty: 1 },
+  { q: 'Trivia: What is the largest planet in our solar system?', correct: 'Jupiter', wrong: ['Saturn', 'Neptune', 'Uranus'], difficulty: 1 },
+  { q: 'Trivia: How many sides does a hexagon have?', correct: '6', wrong: ['5', '7', '8'], difficulty: 1 },
+  { q: 'Trivia: What is the national animal of India?', correct: 'Bengal tiger', wrong: ['Asiatic lion', 'Indian elephant', 'Peacock'], difficulty: 2 },
+  { q: 'Trivia: Which organ pumps blood around the body?', correct: 'Heart', wrong: ['Lungs', 'Liver', 'Kidneys'], difficulty: 1 },
+  { q: 'Trivia: What do bees collect from flowers to make honey?', correct: 'Nectar', wrong: ['Pollen', 'Sap', 'Dew'], difficulty: 2 },
+  { q: 'Trivia: Which instrument usually has 88 keys?', correct: 'Piano', wrong: ['Guitar', 'Violin', 'Harp'], difficulty: 1 },
+  { q: 'Trivia: Which is the tallest mountain above sea level?', correct: 'Mount Everest', wrong: ['K2', 'Kangchenjunga', 'Mont Blanc'], difficulty: 1 },
+  { q: 'Trivia: Which planet is famous for its bright rings?', correct: 'Saturn', wrong: ['Mars', 'Earth', 'Mercury'], difficulty: 1 },
+  { q: 'Trivia: Water freezes at how many degrees Fahrenheit?', correct: '32', wrong: ['0', '100', '212'], difficulty: 2 },
+  { q: 'Trivia: Who developed the theory of relativity?', correct: 'Albert Einstein', wrong: ['Isaac Newton', 'Charles Darwin', 'Galileo Galilei'], difficulty: 1 },
+  { q: 'Trivia: What is the main language spoken in Brazil?', correct: 'Portuguese', wrong: ['Spanish', 'French', 'English'], difficulty: 2 },
+  { q: 'Trivia: On which continent is the Sahara Desert?', correct: 'Africa', wrong: ['Asia', 'Australia', 'South America'], difficulty: 1 },
+  { q: 'Trivia: How many minutes are in a day?', correct: '1,440', wrong: ['1,240', '1,000', '1,640'], difficulty: 2 },
+  { q: 'Trivia: Which festival is known as the festival of lights?', correct: 'Diwali', wrong: ['Holi', 'Pongal', 'Onam'], difficulty: 1 },
+  { q: 'Trivia: What is the square root of 144?', correct: '12', wrong: ['11', '13', '14'], difficulty: 1 },
+  { q: 'Trivia: Which gas makes up most of Earth’s atmosphere?', correct: 'Nitrogen', wrong: ['Oxygen', 'Carbon dioxide', 'Argon'], difficulty: 3 },
+  { q: 'Trivia: How many players does a cricket team have on the field?', correct: '11', wrong: ['9', '10', '12'], difficulty: 2 },
+  { q: 'Trivia: Which country gifted the Statue of Liberty to the USA?', correct: 'France', wrong: ['United Kingdom', 'Spain', 'Italy'], difficulty: 2 },
+  { q: 'Trivia: What is the closest star to Earth?', correct: 'The Sun', wrong: ['Proxima Centauri', 'Sirius', 'Polaris'], difficulty: 3 },
+  { q: 'Trivia: Which metal is liquid at room temperature?', correct: 'Mercury', wrong: ['Lead', 'Aluminium', 'Tin'], difficulty: 3 },
+];

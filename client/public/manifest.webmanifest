@@ -1,0 +1,11 @@
+{
+  "name": "Guess My Mind",
+  "short_name": "Guess My Mind",
+  "description": "The ultimate two-player mind reading challenge.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090714",
+  "theme_color": "#090714",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

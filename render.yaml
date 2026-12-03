@@ -1,0 +1,35 @@
+# Render Blueprint — https://render.com/docs/blueprint-spec
+# Creates one Node web service (API + WebSockets + the built client) and one PostgreSQL database.
+# Deploy: Render Dashboard → New → Blueprint → pick this repo → Apply.
+services:
+  - type: web
+    name: guess-my-mind
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install --include=dev && npx prisma generate && npm run build
+    # Syncs the schema (non-fatal if the database is unavailable), then starts the server.
+    startCommand: sh scripts/render-start.sh
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22.12.0
+      - key: LOG_LEVEL
+        value: info
+      - key: DATA_RETENTION_DAYS
+        value: "30"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: guess-my-mind-db
+          property: connectionString
+
+databases:
+  - name: guess-my-mind-db
+    plan: free
+    region: singapore
+    databaseName: guess_my_mind
+    user: guess_my_mind
+    ipAllowList: [] # only reachable from your Render services

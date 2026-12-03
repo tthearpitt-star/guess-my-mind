@@ -1,0 +1,166 @@
+// Guess My Mind — PostgreSQL schema.
+// The live game runs in server memory (server-authoritative); these tables are the durable record.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoomStatus {
+  LOBBY
+  PLAYING
+  FINISHED
+  ABANDONED
+}
+
+enum RoundStatus {
+  ANSWERING
+  REVEALED
+}
+
+/// Anonymous player. No email, no password — just a display name, avatar and a hashed session token.
+model User {
+  id          String   @id
+  displayName String   @db.VarChar(40)
+  /// Avatar configuration (JSON string of hair/outfit/accessory/colour/skin/expression).
+  avatarId    String   @db.VarChar(300)
+  /// SHA-256 of the client's session token. The raw token is never stored.
+  sessionHash String?  @unique @db.VarChar(64)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  hostedRooms GameRoom[]     @relation("RoomHost")
+  roomPlayers RoomPlayer[]
+  answers     PlayerAnswer[]
+  scoreEvents ScoreEvent[]
+  wins        MatchHistory[] @relation("MatchWinner")
+}
+
+model GameRoom {
+  id        String     @id
+  roomCode  String     @db.VarChar(8)
+  hostId    String
+  status    RoomStatus @default(LOBBY)
+  settings  Json
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  host    User           @relation("RoomHost", fields: [hostId], references: [id], onDelete: Cascade)
+  players RoomPlayer[]
+  rounds  GameRound[]
+  matches MatchHistory[]
+
+  @@index([roomCode])
+  @@index([status, updatedAt])
+}
+
+model RoomPlayer {
+  id        String   @id @default(cuid())
+  roomId    String
+  playerId  String
+  ready     Boolean  @default(false)
+  connected Boolean  @default(true)
+  joinedAt  DateTime @default(now())
+
+  room   GameRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  player User     @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, playerId])
+}
+
+model GameRound {
+  id          String      @id
+  roomId      String
+  /// One room can host several matches (rematches).
+  matchId     String
+  roundNumber Int
+  questionId  String      @db.VarChar(16)
+  special     String?     @db.VarChar(32)
+  status      RoundStatus @default(ANSWERING)
+  /// Synchronisation code both players saw for this round.
+  syncCode    String?     @db.VarChar(16)
+  startedAt   DateTime    @default(now())
+  revealedAt  DateTime?
+
+  room        GameRoom       @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  question    Question       @relation(fields: [questionId], references: [id])
+  answers     PlayerAnswer[]
+  scoreEvents ScoreEvent[]
+
+  @@unique([matchId, roundNumber])
+  @@index([roomId])
+}
+
+model PlayerAnswer {
+  id              String   @id @default(cuid())
+  roundId         String
+  playerId        String
+  /// 0-3, or null when the timer ran out.
+  personalChoice  Int?
+  predictedChoice Int?
+  explanation     String   @db.VarChar(160)
+  doubleDown      Boolean  @default(false)
+  submittedAt     DateTime
+
+  round  GameRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  player User      @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  /// One locked answer per player per round — duplicate submissions are idempotent.
+  @@unique([roundId, playerId])
+}
+
+model ScoreEvent {
+  id        String   @id @default(cuid())
+  roundId   String
+  playerId  String
+  points    Int
+  reason    String   @db.VarChar(32)
+  createdAt DateTime @default(now())
+
+  round  GameRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  player User      @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  /// A reason can only ever be awarded once per player per round.
+  @@unique([roundId, playerId, reason])
+}
+
+model MatchHistory {
+  id          String   @id
+  roomId      String
+  winnerId    String?
+  playerIds   String[]
+  finalScores Json
+  summary     Json
+  mode        String   @db.VarChar(32)
+  completedAt DateTime @default(now())
+
+  room   GameRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  winner User?    @relation("MatchWinner", fields: [winnerId], references: [id], onDelete: SetNull)
+
+  @@index([completedAt])
+}
+
+model Question {
+  id                String   @id @db.VarChar(16)
+  category          String   @db.VarChar(32)
+  difficulty        Int
+  kind              String   @db.VarChar(16)
+  questionText      String
+  choices           String[]
+  explanationPrompt String?
+  tags              String[]
+  specialRounds     String[]
+  /// Trivia answer key (server-only). Null for subjective prediction questions.
+  answerIndex       Int?
+  active            Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  rounds GameRound[]
+
+  @@index([category, difficulty])
+}
